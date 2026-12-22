@@ -22,7 +22,7 @@ namespace MealPlanner.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("MealPlanner.Domain.MealPlan.MealPlanItem", b =>
+            modelBuilder.Entity("MealPlanner.Infrastructure.Entities.MealPlan.MealPlanItem", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -49,7 +49,7 @@ namespace MealPlanner.Infrastructure.Migrations
                     b.ToTable("MealPlanItems");
                 });
 
-            modelBuilder.Entity("MealPlanner.Domain.MealPlan.WeeklyMealPlan", b =>
+            modelBuilder.Entity("MealPlanner.Infrastructure.Entities.MealPlan.WeeklyMealPlan", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -69,7 +69,7 @@ namespace MealPlanner.Infrastructure.Migrations
                     b.ToTable("WeeklyMealPlans");
                 });
 
-            modelBuilder.Entity("MealPlanner.Domain.Meals.Ingredient", b =>
+            modelBuilder.Entity("MealPlanner.Infrastructure.Entities.Meals.Ingredient", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -87,7 +87,7 @@ namespace MealPlanner.Infrastructure.Migrations
                     b.ToTable("Ingredients");
                 });
 
-            modelBuilder.Entity("MealPlanner.Domain.Meals.Meal", b =>
+            modelBuilder.Entity("MealPlanner.Infrastructure.Entities.Meals.Meal", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -97,14 +97,16 @@ namespace MealPlanner.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("Description")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<int>("NumberOfServings")
                         .HasColumnType("int");
@@ -117,7 +119,7 @@ namespace MealPlanner.Infrastructure.Migrations
                     b.ToTable("Meals");
                 });
 
-            modelBuilder.Entity("MealPlanner.Domain.Meals.MealIngredient", b =>
+            modelBuilder.Entity("MealPlanner.Infrastructure.Entities.Meals.MealIngredient", b =>
                 {
                     b.Property<Guid>("MealId")
                         .HasColumnType("uniqueidentifier");
@@ -138,15 +140,38 @@ namespace MealPlanner.Infrastructure.Migrations
                     b.ToTable("MealIngredient");
                 });
 
-            modelBuilder.Entity("MealPlanner.Domain.MealPlan.MealPlanItem", b =>
+            modelBuilder.Entity("MealPlanner.Infrastructure.Entities.Restaurants.Restaurant", b =>
                 {
-                    b.HasOne("MealPlanner.Domain.Meals.Meal", "Meal")
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Cuisine")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Restaurants");
+                });
+
+            modelBuilder.Entity("MealPlanner.Infrastructure.Entities.MealPlan.MealPlanItem", b =>
+                {
+                    b.HasOne("MealPlanner.Infrastructure.Entities.Meals.Meal", "Meal")
                         .WithMany()
                         .HasForeignKey("MealId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("MealPlanner.Domain.MealPlan.WeeklyMealPlan", "WeeklyMealPlan")
+                    b.HasOne("MealPlanner.Infrastructure.Entities.MealPlan.WeeklyMealPlan", "WeeklyMealPlan")
                         .WithMany("Items")
                         .HasForeignKey("WeeklyMealPlanId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -157,15 +182,15 @@ namespace MealPlanner.Infrastructure.Migrations
                     b.Navigation("WeeklyMealPlan");
                 });
 
-            modelBuilder.Entity("MealPlanner.Domain.Meals.MealIngredient", b =>
+            modelBuilder.Entity("MealPlanner.Infrastructure.Entities.Meals.MealIngredient", b =>
                 {
-                    b.HasOne("MealPlanner.Domain.Meals.Ingredient", "Ingredient")
+                    b.HasOne("MealPlanner.Infrastructure.Entities.Meals.Ingredient", "Ingredient")
                         .WithMany("MealIngredients")
                         .HasForeignKey("IngredientId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("MealPlanner.Domain.Meals.Meal", "Meal")
+                    b.HasOne("MealPlanner.Infrastructure.Entities.Meals.Meal", "Meal")
                         .WithMany("Ingredients")
                         .HasForeignKey("MealId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -176,17 +201,17 @@ namespace MealPlanner.Infrastructure.Migrations
                     b.Navigation("Meal");
                 });
 
-            modelBuilder.Entity("MealPlanner.Domain.MealPlan.WeeklyMealPlan", b =>
+            modelBuilder.Entity("MealPlanner.Infrastructure.Entities.MealPlan.WeeklyMealPlan", b =>
                 {
                     b.Navigation("Items");
                 });
 
-            modelBuilder.Entity("MealPlanner.Domain.Meals.Ingredient", b =>
+            modelBuilder.Entity("MealPlanner.Infrastructure.Entities.Meals.Ingredient", b =>
                 {
                     b.Navigation("MealIngredients");
                 });
 
-            modelBuilder.Entity("MealPlanner.Domain.Meals.Meal", b =>
+            modelBuilder.Entity("MealPlanner.Infrastructure.Entities.Meals.Meal", b =>
                 {
                     b.Navigation("Ingredients");
                 });

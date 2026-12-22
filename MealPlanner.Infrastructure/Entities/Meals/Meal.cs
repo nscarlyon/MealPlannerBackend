@@ -1,11 +1,15 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace MealPlanner.Infrastructure.Entities.Meals;
 
 public class Meal
 {
-    public Guid Id { get; set; }
+    public Guid Id { get; init; }
 
+    [MaxLength(100)]
     public required string Name { get; set; }
 
+    [MaxLength(500)]
     public string? Description { get; set; }
 
     public int NumberOfServings { get; set; }
