@@ -1,10 +1,12 @@
+using MealPlanner.Infrastructure.Entities.MealPlan;
+
 namespace MealPlanner.Application.MealPlan;
 
 public interface IWeeklyMealPlanService
 {
-    Task<WeeklyMealPlanResponse> GetWeeklyMealPlanById(Guid id);
-    Task<WeeklyMealPlanResponse> CreateWeeklyMealPlan(WeeklyMealPlanRequest request);
-    Task<WeeklyMealPlanResponse> UpdateWeeklyMealPlan(Guid id, WeeklyMealPlanRequest request);
+    Task<WeeklyMealPlan> GetWeeklyMealPlanById(Guid id);
+    Task<WeeklyMealPlan> CreateWeeklyMealPlan(WeeklyMealPlan request);
+    Task<WeeklyMealPlan> UpdateWeeklyMealPlan(Guid id, WeeklyMealPlan request);
     Task DeleteWeeklyMealPlan(Guid id);
-    Task<WeeklyMealPlanResponse?> GetWeeklyMealPlanByStartDate(DateOnly startDate);
+    Task<WeeklyMealPlan?> GetWeeklyMealPlanByStartDate(DateOnly startDate);
 }

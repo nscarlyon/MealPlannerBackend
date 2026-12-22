@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 using MealPlanner.Infrastructure.Entities.Meals;
 
-namespace MealPlanner.Application.Meals;
+namespace MealPlanner.Api.DTOs.Requests;
 
 public record PaginatedMealRequest
 {

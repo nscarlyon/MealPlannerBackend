@@ -1,6 +1,8 @@
+using MealPlanner.Infrastructure.Entities.MealPlan;
+
 namespace MealPlanner.Application.MealPlan;
 
 public interface IMonthlyMealPlanService
 {
-    Task<MonthlyMealPlanResponse> GetMonthlyMealPlan(int year, int month);
+    Task<List<WeeklyMealPlan>> GetMonthlyMealPlan(int year, int month);
 }

@@ -1,11 +1,13 @@
+using MealPlanner.Infrastructure.Entities.Meals;
+
 namespace MealPlanner.Application.Meals;
 
 public interface IMealsService
 {
-    Task<MealResponse> GetMealById(Guid id);
-    Task<MealResponse> CreateMeal(MealRequest request);
-    Task<MealResponse> UpdateMeal(Guid id, MealRequest request);
-    Task<PaginatedMealResponse> GetPaginatedMeals(PaginatedMealRequest query);
-    Task<MealResponse> DeleteMeal(Guid id);
+    Task<Meal> GetMealById(Guid id);
+    Task<Meal> CreateMeal(Meal meal);
+    Task<Meal> UpdateMeal(Guid id, Meal meal);
+    Task<(List<Meal> Meals, int TotalCount)> GetPaginatedMeals(MealQuery query);
+    Task<Meal> DeleteMeal(Guid id);
     Task CreateTestMeals();
 }

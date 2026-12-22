@@ -1,3 +1,5 @@
+using MealPlanner.Api.DTOs.Mappings;
+using MealPlanner.Api.DTOs.Responses;
 using MealPlanner.Application.MealPlan;
 
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +13,7 @@ public class MonthlyMealPlanController(IMonthlyMealPlanService monthlyMealPlanSe
     [HttpGet("{request}")]
     public async Task<ActionResult<MonthlyMealPlanResponse>> Get(DateOnly request)
     {
-        MonthlyMealPlanResponse result = await monthlyMealPlanService.GetMonthlyMealPlan(request.Year, request.Month);
-        return Ok(result);
+        var result = await monthlyMealPlanService.GetMonthlyMealPlan(request.Year, request.Month);
+        return Ok(result.FromEntity());
     }
 }

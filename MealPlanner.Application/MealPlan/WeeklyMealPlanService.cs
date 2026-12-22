@@ -8,7 +8,7 @@ namespace MealPlanner.Application.MealPlan;
 
 public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPlanService
 {
-    public async Task<WeeklyMealPlanResponse> GetWeeklyMealPlanById(Guid id)
+    public async Task<WeeklyMealPlan> GetWeeklyMealPlanById(Guid id)
     {
         WeeklyMealPlan? plan = await context.WeeklyMealPlans
             .AsNoTracking()
@@ -16,12 +16,10 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
             .ThenInclude(x => x.Meal)
             .FirstOrDefaultAsync(x => x.Id == id);
 
-        return plan == null
-            ? throw new WeeklyMealPlanNotFoundException(id)
-            : WeeklyMealPlanMapper.ToResponse(plan);
+        return plan ?? throw new WeeklyMealPlanNotFoundException(id);
     }
 
-    public async Task<WeeklyMealPlanResponse?> GetWeeklyMealPlanByStartDate(DateOnly startDate)
+    public async Task<WeeklyMealPlan?> GetWeeklyMealPlanByStartDate(DateOnly startDate)
     {
         WeeklyMealPlan? plan = await context.WeeklyMealPlans
             .AsNoTracking()
@@ -29,26 +27,23 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
             .ThenInclude(x => x.Meal)
             .FirstOrDefaultAsync(x => x.WeekStartDate == startDate);
 
-        return plan is null
-            ? null
-            : WeeklyMealPlanMapper.ToResponse(plan);
+        return plan ?? throw new WeeklyMealPlanNotFoundException(startDate);
     }
 
-    public async Task<WeeklyMealPlanResponse> CreateWeeklyMealPlan(WeeklyMealPlanRequest request)
+    public async Task<WeeklyMealPlan> CreateWeeklyMealPlan(WeeklyMealPlan plan)
     {
-        if (request.WeekStartDate.DayOfWeek != DayOfWeek.Monday)
+        if (plan.WeekStartDate.DayOfWeek != DayOfWeek.Monday)
         {
-            throw new InvalidWeekStartDateException(request.WeekStartDate);
+            throw new InvalidWeekStartDateException(plan.WeekStartDate);
         }
 
-        bool anyAsync = await context.WeeklyMealPlans.AnyAsync(x => x.WeekStartDate == request.WeekStartDate);
+        bool anyAsync = await context.WeeklyMealPlans.AnyAsync(x => x.WeekStartDate == plan.WeekStartDate);
         
         if (anyAsync)
         {
-            throw new WeeklyMealPlanAlreadyExistsException(request.WeekStartDate);
+            throw new WeeklyMealPlanAlreadyExistsException(plan.WeekStartDate);
         }
 
-        WeeklyMealPlan plan = WeeklyMealPlanMapper.ToEntity(request);
         context.WeeklyMealPlans.Add(plan);
         await context.SaveChangesAsync();
         WeeklyMealPlan createdPlan = await context.WeeklyMealPlans
@@ -56,10 +51,10 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
             .ThenInclude(x => x.Meal)
             .SingleAsync(x => x.Id == plan.Id);
 
-        return WeeklyMealPlanMapper.ToResponse(createdPlan);
+        return createdPlan;
     }
 
-    public async Task<WeeklyMealPlanResponse> UpdateWeeklyMealPlan(Guid id, WeeklyMealPlanRequest request)
+    public async Task<WeeklyMealPlan> UpdateWeeklyMealPlan(Guid id, WeeklyMealPlan request)
     {
         WeeklyMealPlan? plan = await context.WeeklyMealPlans
             .Include(x => x.Items)
@@ -76,25 +71,19 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
         context.MealPlanItems.RemoveRange(plan.Items);
         plan.Items.Clear();
 
-        foreach (MealPlanItemRequest itemReq in request.Items)
+        foreach (MealPlanItem item in request.Items)
         {
-            plan.Items.Add(new MealPlanItem
-            {
-                Date = itemReq.Date,
-                SortOrder = itemReq.SortOrder,
-                MealId = itemReq.MealId,
-                WeeklyMealPlanId = plan.Id
-            });
+            plan.Items.Add(item);
         }
 
         await context.SaveChangesAsync();
 
-        WeeklyMealPlan updatedPlan = await context.WeeklyMealPlans
+        var updatedPlan = await context.WeeklyMealPlans
             .Include(x => x.Items)
             .ThenInclude(x => x.Meal)
             .SingleAsync(x => x.Id == id);
 
-        return WeeklyMealPlanMapper.ToResponse(updatedPlan);
+        return updatedPlan;
     }
 
     public async Task DeleteWeeklyMealPlan(Guid id)
