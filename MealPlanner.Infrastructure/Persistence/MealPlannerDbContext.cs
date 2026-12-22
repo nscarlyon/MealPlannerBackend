@@ -1,5 +1,6 @@
 using MealPlanner.Infrastructure.Entities.MealPlan;
 using MealPlanner.Infrastructure.Entities.Meals;
+using MealPlanner.Infrastructure.Entities.Restaurants;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -11,6 +12,7 @@ public class MealPlannerDbContext(DbContextOptions<MealPlannerDbContext> options
     public virtual DbSet<WeeklyMealPlan> WeeklyMealPlans => Set<WeeklyMealPlan>();
     public virtual DbSet<MealPlanItem> MealPlanItems => Set<MealPlanItem>();
     public virtual DbSet<Ingredient> Ingredients => Set<Ingredient>();
+    public virtual DbSet<Restaurant> Restaurants => Set<Restaurant>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
