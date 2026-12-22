@@ -1,6 +1,6 @@
 using MealPlanner.Infrastructure.Entities.Meals;
 
-namespace MealPlanner.Application.Meals;
+namespace MealPlanner.Api.DTOs.Responses;
 
 public record PaginatedMeal
 {

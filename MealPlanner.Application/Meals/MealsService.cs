@@ -1,4 +1,4 @@
-﻿using MealPlanner.Application.Exceptions;
+using MealPlanner.Application.Exceptions;
 using MealPlanner.Infrastructure.Entities.Meals;
 using MealPlanner.Infrastructure.Persistence;
 
@@ -8,31 +8,30 @@ namespace MealPlanner.Application.Meals;
 
 public class MealsService(MealPlannerDbContext context) : IMealsService
 {
-    public async Task<MealResponse> GetMealById(Guid id)
+    public async Task<Meal> GetMealById(Guid id)
     {
         Meal? meal = await context.Meals
             .Include(m => m.Ingredients)
             .ThenInclude(mi => mi.Ingredient)
             .FirstOrDefaultAsync(m => m.Id == id);
 
-        return meal == null
-            ? throw new MealNotFoundException(id)
-            : MealsMapper.ToResponse(meal);
+        return meal ?? throw new MealNotFoundException(id);
     }
 
-    public async Task<MealResponse> CreateMeal(MealRequest request)
+    public async Task<Meal> CreateMeal(Meal meal)
     {
-        Meal meal = MealsMapper.ToEntity(request);
+        List<MealIngredient> requestedIngredients = [.. meal.Ingredients];
+        meal.Ingredients.Clear();
 
-        await AddIngredientsToMeal(request, meal);
+        await AddIngredientsToMeal(requestedIngredients, meal);
 
         context.Meals.Add(meal);
         await context.SaveChangesAsync();
 
-        return MealsMapper.ToResponse(meal);
+        return meal;
     }
 
-    public async Task<MealResponse> UpdateMeal(Guid id, MealRequest request)
+    public async Task<Meal> UpdateMeal(Guid id, Meal request)
     {
         Meal? meal = await context.Meals.FindAsync(id);
         if (meal == null)
@@ -47,20 +46,20 @@ public class MealsService(MealPlannerDbContext context) : IMealsService
         meal.Type = request.Type;
         meal.Ingredients.Clear();
 
-        await AddIngredientsToMeal(request, meal);
+        await AddIngredientsToMeal(request.Ingredients, meal);
         await context.SaveChangesAsync();
 
-        return MealsMapper.ToResponse(meal);
+        return meal;
     }
 
-    public async Task<PaginatedMealResponse> GetPaginatedMeals(PaginatedMealRequest query)
+    public async Task<(List<Meal> Meals, int TotalCount)> GetPaginatedMeals(MealQuery query)
     {
         IQueryable<Meal> meals = context.Meals.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(query.SearchTerm))
         {
-            string searchTerm = query.SearchTerm.Trim();
-            meals = meals.Where(x => x.Name.Contains(searchTerm));
+            string term = query.SearchTerm.Trim();
+            meals = meals.Where(x => x.Name.Contains(term));
         }
 
         if (query.FilterByMealTypeList.Count != 0)
@@ -83,10 +82,10 @@ public class MealsService(MealPlannerDbContext context) : IMealsService
             .Take(query.PageSize)
             .ToListAsync();
 
-        return MealsMapper.ToPaginatedResponse(page, query, totalCount);
+        return (page, totalCount);
     }
 
-    public async Task<MealResponse> DeleteMeal(Guid id)
+    public async Task<Meal> DeleteMeal(Guid id)
     {
         Meal? meal = await context.Meals.FindAsync(id);
         if (meal == null)
@@ -97,16 +96,16 @@ public class MealsService(MealPlannerDbContext context) : IMealsService
         meal.IsDeleted = true;
         await context.SaveChangesAsync();
 
-        return MealsMapper.ToResponse(meal);
+        return meal;
     }
 
     public async Task CreateTestMeals()
     {
-        (string prefix, MealType Type)[] categories = new (string prefix, MealType Type)[]
-        {
+        (string prefix, MealType Type)[] categories =
+        [
             ("Test Strawberry short cake", MealType.Breakfast), ("Test Curry", MealType.Lunch),
             ("Test Meatloaf", MealType.Dinner), ("Test Roast Beef", MealType.Holiday)
-        };
+        ];
 
         List<Meal> meals = new(100);
 
@@ -130,12 +129,12 @@ public class MealsService(MealPlannerDbContext context) : IMealsService
         await context.SaveChangesAsync();
     }
 
-    private async Task AddIngredientsToMeal(MealRequest request, Meal meal)
+    private async Task AddIngredientsToMeal(List<MealIngredient> requestedIngredients, Meal meal)
     {
-        if (request.Ingredients.Count > 0)
+        if (requestedIngredients.Count > 0)
         {
-            List<string> requestedIngredientNames = request.Ingredients
-                .Select(x => x.Name.Trim())
+            List<string> requestedIngredientNames = requestedIngredients
+                .Select(x => x.Ingredient.Name.Trim())
                 .Distinct()
                 .ToList();
 
@@ -143,9 +142,9 @@ public class MealsService(MealPlannerDbContext context) : IMealsService
                 .Where(x => requestedIngredientNames.Contains(x.Name))
                 .ToDictionaryAsync(x => x.Name);
 
-            foreach (MealIngredient requestedIngredient in request.Ingredients)
+            foreach (MealIngredient requestedIngredient in requestedIngredients)
             {
-                string ingredientName = requestedIngredient.Name.Trim();
+                string ingredientName = requestedIngredient.Ingredient.Name.Trim();
 
                 if (!existingIngredients.TryGetValue(ingredientName, out Ingredient? ingredient))
                 {
@@ -155,7 +154,7 @@ public class MealsService(MealPlannerDbContext context) : IMealsService
                     existingIngredients.Add(ingredientName, ingredient);
                 }
 
-                meal.Ingredients.Add(new Infrastructure.Entities.Meals.MealIngredient
+                meal.Ingredients.Add(new MealIngredient
                 {
                     MealId = meal.Id,
                     Ingredient = ingredient,

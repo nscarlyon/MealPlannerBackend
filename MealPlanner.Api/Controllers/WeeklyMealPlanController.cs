@@ -1,4 +1,7 @@
+using MealPlanner.Api.DTOs.Mappings;
+using MealPlanner.Api.DTOs.Responses;
 using MealPlanner.Application.MealPlan;
+using MealPlanner.Infrastructure.Entities.MealPlan;
 
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,32 +14,32 @@ public class WeeklyMealPlanController(IWeeklyMealPlanService weeklyMealPlanServi
     [HttpGet("{startDate}")]
     public async Task<ActionResult<WeeklyMealPlanResponse>> Get(DateOnly startDate)
     {
-        WeeklyMealPlanResponse? result = await weeklyMealPlanService.GetWeeklyMealPlanByStartDate(startDate);
-        return Ok(result);
+        WeeklyMealPlan? result = await weeklyMealPlanService.GetWeeklyMealPlanByStartDate(startDate);
+        return Ok(result.FromEntity());
     }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<WeeklyMealPlanResponse>> Get(Guid id)
     {
-        WeeklyMealPlanResponse result = await weeklyMealPlanService.GetWeeklyMealPlanById(id);
-        return Ok(result);
+        WeeklyMealPlan result = await weeklyMealPlanService.GetWeeklyMealPlanById(id);
+        return Ok(result.FromEntity());
     }
 
     [HttpPost]
     public async Task<ActionResult<WeeklyMealPlanResponse>> Post([FromBody] WeeklyMealPlanRequest request)
     {
-        WeeklyMealPlanResponse result = await weeklyMealPlanService.CreateWeeklyMealPlan(request);
+        WeeklyMealPlan result = await weeklyMealPlanService.CreateWeeklyMealPlan(request.ToEntity());
         return CreatedAtAction(
             nameof(Get),
             new { id = result.Id },
-            result);
+            result.FromEntity());
     }
 
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<WeeklyMealPlanResponse>> Put(Guid id, [FromBody] WeeklyMealPlanRequest request)
     {
-        WeeklyMealPlanResponse result = await weeklyMealPlanService.UpdateWeeklyMealPlan(id, request);
-        return Ok(result);
+        WeeklyMealPlan result = await weeklyMealPlanService.UpdateWeeklyMealPlan(id, request.ToEntity());
+        return Ok(result.FromEntity());
     }
 
     [HttpDelete("{id:guid}")]

@@ -1,4 +1,5 @@
-namespace MealPlanner.Application.MealPlan;
+
+namespace MealPlanner.Api.DTOs.Responses;
 
 public record MonthlyMealPlanResponse
 {

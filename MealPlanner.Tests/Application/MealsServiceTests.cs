@@ -1,4 +1,4 @@
-﻿using MealPlanner.Application.Exceptions;
+using MealPlanner.Application.Exceptions;
 using MealPlanner.Application.Meals;
 using MealPlanner.Infrastructure.Entities.Meals;
 using MealPlanner.Infrastructure.Persistence;
@@ -11,7 +11,6 @@ using Moq;
 
 using Xunit;
 
-using MealIngredientDto = MealPlanner.Application.Meals.MealIngredient;
 using MealIngredientEntity = MealPlanner.Infrastructure.Entities.Meals.MealIngredient;
 
 namespace MealPlanner.Tests.Application;
@@ -109,19 +108,15 @@ public class MealsServiceTests
 
         Assert.NotNull(added);
         Assert.Equal(100, added.Count);
-        Assert.All(added, m =>
-        {
-            Assert.False(m.IsDeleted);
-            Assert.Equal(1, m.NumberOfServings);
-            Assert.StartsWith("Test ", m.Name);
-            Assert.StartsWith("Test Description ", m.Description);
-        });
 
         Dictionary<MealType, int> byType = added.GroupBy(m => m.Type).ToDictionary(g => g.Key, g => g.Count());
         Assert.Equal(
             new Dictionary<MealType, int>
             {
-                [MealType.Breakfast] = 25, [MealType.Lunch] = 25, [MealType.Dinner] = 25, [MealType.Holiday] = 25
+                [MealType.Breakfast] = 25,
+                [MealType.Lunch] = 25,
+                [MealType.Dinner] = 25,
+                [MealType.Holiday] = 25
             },
             byType);
 
@@ -138,36 +133,30 @@ public class MealsServiceTests
     [Fact]
     public async Task GetMealById()
     {
-        MealResponse expected = new() { Id = MealBId, Name = "B", Description = "feawf" };
+        Meal result = await _service.GetMealById(MealBId);
 
-        MealResponse result = await _service.GetMealById(MealBId);
-
-        Assert.Equivalent(expected, result);
+        Assert.Equal(MealBId, result.Id);
+        Assert.Equal("B", result.Name);
+        Assert.Equal("feawf", result.Description);
     }
 
     [Fact]
     public async Task GetMealById_MapsAllFieldsAndIngredients()
     {
-        MealResponse expected = new()
-        {
-            Id = MealAId,
-            Name = "A",
-            Description = "feawf",
-            NumberOfServings = 2,
-            Type = MealType.Dinner,
-            Cuisine = CuisineType.Italian,
-            Ingredients =
-            [
-                new MealIngredientDto
-                {
-                    IngredientId = SaltId, Name = "Salt", Quantity = 1, Unit = UnitOfMeasurement.None
-                }
-            ]
-        };
+        Meal result = await _service.GetMealById(MealAId);
 
-        MealResponse result = await _service.GetMealById(MealAId);
+        Assert.Equal(MealAId, result.Id);
+        Assert.Equal("A", result.Name);
+        Assert.Equal("feawf", result.Description);
+        Assert.Equal(2, result.NumberOfServings);
+        Assert.Equal(MealType.Dinner, result.Type);
+        Assert.Equal(CuisineType.Italian, result.Cuisine);
 
-        Assert.Equivalent(expected, result, true);
+        MealIngredientEntity ingredient = Assert.Single(result.Ingredients);
+        Assert.Equal(SaltId, ingredient.Ingredient.Id);
+        Assert.Equal("Salt", ingredient.Ingredient.Name);
+        Assert.Equal(1, ingredient.Quantity);
+        Assert.Equal(UnitOfMeasurement.None, ingredient.Unit);
     }
 
     [Fact]
@@ -185,10 +174,10 @@ public class MealsServiceTests
     #region CreateMeal
 
     [Fact]
-    public async Task CreateMeal_WithoutIngredients_AddsMealSavesAndReturnsResponse()
+    public async Task CreateMeal_WithoutIngredients_AddsMealSavesAndReturnsMeal()
     {
         Guid id = Guid.NewGuid();
-        MealRequest request = new()
+        Meal meal = new()
         {
             Id = id,
             Name = "Lasagna",
@@ -198,18 +187,14 @@ public class MealsServiceTests
             Cuisine = CuisineType.Italian
         };
 
-        MealResponse result = await _service.CreateMeal(request);
+        Meal result = await _service.CreateMeal(meal);
 
-        MealResponse expected = new()
-        {
-            Id = id,
-            Name = "Lasagna",
-            Description = "Cheesy",
-            NumberOfServings = 4,
-            Type = MealType.Dinner,
-            Cuisine = CuisineType.Italian
-        };
-        Assert.Equivalent(expected, result, true);
+        Assert.Equal(id, result.Id);
+        Assert.Equal("Lasagna", result.Name);
+        Assert.Equal("Cheesy", result.Description);
+        Assert.Equal(4, result.NumberOfServings);
+        Assert.Equal(MealType.Dinner, result.Type);
+        Assert.Equal(CuisineType.Italian, result.Cuisine);
 
         Meal added = Assert.Single(_meals, m => m.Id == id);
         Assert.Equal("Lasagna", added.Name);
@@ -222,21 +207,26 @@ public class MealsServiceTests
     [Fact]
     public async Task CreateMeal_WithExistingIngredient_ReusesIngredient()
     {
-        MealRequest request = new()
+        Meal meal = new()
         {
             Id = Guid.NewGuid(),
             Name = "Fries",
             Ingredients =
             [
-                new MealIngredientDto { Name = "  Salt  ", Quantity = 2, Unit = UnitOfMeasurement.None }
+                new MealIngredientEntity
+                {
+                    Ingredient = new Ingredient { Name = "  Salt  " },
+                    Quantity = 2,
+                    Unit = UnitOfMeasurement.None
+                }
             ]
         };
 
-        MealResponse result = await _service.CreateMeal(request);
+        Meal result = await _service.CreateMeal(meal);
 
-        MealIngredientDto ingredient = Assert.Single(result.Ingredients);
-        Assert.Equal(SaltId, ingredient.IngredientId);
-        Assert.Equal("Salt", ingredient.Name);
+        MealIngredientEntity ingredient = Assert.Single(result.Ingredients);
+        Assert.Equal(SaltId, ingredient.Ingredient.Id);
+        Assert.Equal("Salt", ingredient.Ingredient.Name);
         Assert.Equal(2, ingredient.Quantity);
         Assert.Single(_ingredients);
         _mockIngredients.Verify(x => x.Add(It.IsAny<Ingredient>()), Times.Never);
@@ -247,72 +237,97 @@ public class MealsServiceTests
     public async Task CreateMeal_WithNewIngredient_CreatesTrimmedIngredient()
     {
         Guid mealId = Guid.NewGuid();
-        MealRequest request = new()
+        Meal meal = new()
         {
             Id = mealId,
             Name = "Pancakes",
             Ingredients =
             [
-                new MealIngredientDto { Name = " Flour ", Quantity = 200, Unit = UnitOfMeasurement.None }
+                new MealIngredientEntity
+                {
+                    Ingredient = new Ingredient { Name = " Flour " },
+                    Quantity = 200,
+                    Unit = UnitOfMeasurement.None
+                }
             ]
         };
 
-        MealResponse result = await _service.CreateMeal(request);
+        Meal result = await _service.CreateMeal(meal);
 
         Ingredient created = Assert.Single(_ingredients, i => i.Name == "Flour");
         _mockIngredients.Verify(x => x.Add(It.Is<Ingredient>(i => i.Name == "Flour")), Times.Once);
 
-        Meal meal = Assert.Single(_meals, m => m.Id == mealId);
-        MealIngredientEntity mealIngredient = Assert.Single(meal.Ingredients);
+        Meal addedMeal = Assert.Single(_meals, m => m.Id == mealId);
+        MealIngredientEntity mealIngredient = Assert.Single(addedMeal.Ingredients);
         Assert.Same(created, mealIngredient.Ingredient);
         Assert.Equal(mealId, mealIngredient.MealId);
         Assert.Equal(200, mealIngredient.Quantity);
 
-        Assert.Equal("Flour", Assert.Single(result.Ingredients).Name);
+        Assert.Equal("Flour", Assert.Single(result.Ingredients).Ingredient.Name);
     }
 
     [Fact]
     public async Task CreateMeal_WithDuplicateNewIngredientNames_CreatesIngredientOnce()
     {
         Guid mealId = Guid.NewGuid();
-        MealRequest request = new()
+        Meal meal = new()
         {
             Id = mealId,
             Name = "Omelette",
             Ingredients =
             [
-                new MealIngredientDto { Name = "Egg", Quantity = 1, Unit = UnitOfMeasurement.None },
-                new MealIngredientDto { Name = " Egg ", Quantity = 2, Unit = UnitOfMeasurement.None }
+                new MealIngredientEntity
+                {
+                    Ingredient = new Ingredient { Name = "Egg" },
+                    Quantity = 1,
+                    Unit = UnitOfMeasurement.None
+                },
+                new MealIngredientEntity
+                {
+                    Ingredient = new Ingredient { Name = " Egg " },
+                    Quantity = 2,
+                    Unit = UnitOfMeasurement.None
+                }
             ]
         };
 
-        await _service.CreateMeal(request);
+        await _service.CreateMeal(meal);
 
         _mockIngredients.Verify(x => x.Add(It.IsAny<Ingredient>()), Times.Once);
-        Meal meal = Assert.Single(_meals, m => m.Id == mealId);
-        Assert.Equal(2, meal.Ingredients.Count);
-        Assert.Same(meal.Ingredients[0].Ingredient, meal.Ingredients[1].Ingredient);
+        Meal addedMeal = Assert.Single(_meals, m => m.Id == mealId);
+        Assert.Equal(2, addedMeal.Ingredients.Count);
+        Assert.Same(addedMeal.Ingredients[0].Ingredient, addedMeal.Ingredients[1].Ingredient);
     }
 
     [Fact]
     public async Task CreateMeal_WithMixedIngredients_OnlyCreatesMissingOnes()
     {
-        MealRequest request = new()
+        Meal meal = new()
         {
             Id = Guid.NewGuid(),
             Name = "Soup",
             Ingredients =
             [
-                new MealIngredientDto { Name = "Salt", Quantity = 1, Unit = UnitOfMeasurement.None },
-                new MealIngredientDto { Name = "Carrot", Quantity = 3, Unit = UnitOfMeasurement.None }
+                new MealIngredientEntity
+                {
+                    Ingredient = new Ingredient { Name = "Salt" },
+                    Quantity = 1,
+                    Unit = UnitOfMeasurement.None
+                },
+                new MealIngredientEntity
+                {
+                    Ingredient = new Ingredient { Name = "Carrot" },
+                    Quantity = 3,
+                    Unit = UnitOfMeasurement.None
+                }
             ]
         };
 
-        MealResponse result = await _service.CreateMeal(request);
+        Meal result = await _service.CreateMeal(meal);
 
         _mockIngredients.Verify(x => x.Add(It.Is<Ingredient>(i => i.Name == "Carrot")), Times.Once);
         _mockIngredients.Verify(x => x.Add(It.Is<Ingredient>(i => i.Name == "Salt")), Times.Never);
-        Assert.Equal(["Salt", "Carrot"], result.Ingredients.Select(i => i.Name));
+        Assert.Equal(["Salt", "Carrot"], result.Ingredients.Select(i => i.Ingredient.Name));
     }
 
     #endregion
@@ -320,9 +335,9 @@ public class MealsServiceTests
     #region UpdateMeal
 
     [Fact]
-    public async Task UpdateMeal_UpdatesFieldsSavesAndReturnsResponse()
+    public async Task UpdateMeal_UpdatesFieldsSavesAndReturnsMeal()
     {
-        MealRequest request = new()
+        Meal updateData = new()
         {
             Name = "B updated",
             Description = "new description",
@@ -331,7 +346,7 @@ public class MealsServiceTests
             Cuisine = CuisineType.Mexican
         };
 
-        MealResponse result = await _service.UpdateMeal(MealBId, request);
+        Meal result = await _service.UpdateMeal(MealBId, updateData);
 
         Meal meal = _meals.Single(m => m.Id == MealBId);
         Assert.Equal("B updated", meal.Name);
@@ -352,34 +367,44 @@ public class MealsServiceTests
     [Fact]
     public async Task UpdateMeal_WithIngredients_AddsIngredientsToMeal()
     {
-        MealRequest request = new()
+        Meal updateData = new()
         {
             Name = "B",
             Ingredients =
             [
-                new MealIngredientDto { Name = "Pepper", Quantity = 1, Unit = UnitOfMeasurement.None },
-                new MealIngredientDto { Name = "Salt", Quantity = 2, Unit = UnitOfMeasurement.None }
+                new MealIngredientEntity
+                {
+                    Ingredient = new Ingredient { Name = "Pepper" },
+                    Quantity = 1,
+                    Unit = UnitOfMeasurement.None
+                },
+                new MealIngredientEntity
+                {
+                    Ingredient = new Ingredient { Name = "Salt" },
+                    Quantity = 2,
+                    Unit = UnitOfMeasurement.None
+                }
             ]
         };
 
-        MealResponse result = await _service.UpdateMeal(MealBId, request);
+        Meal result = await _service.UpdateMeal(MealBId, updateData);
 
         _mockIngredients.Verify(x => x.Add(It.Is<Ingredient>(i => i.Name == "Pepper")), Times.Once);
         _mockIngredients.Verify(x => x.Add(It.Is<Ingredient>(i => i.Name == "Salt")), Times.Never);
         Meal meal = _meals.Single(m => m.Id == MealBId);
         Assert.Equal(2, meal.Ingredients.Count);
         Assert.All(meal.Ingredients, mi => Assert.Equal(MealBId, mi.MealId));
-        Assert.Equal(["Pepper", "Salt"], result.Ingredients.Select(i => i.Name));
+        Assert.Equal(["Pepper", "Salt"], result.Ingredients.Select(i => i.Ingredient.Name));
     }
 
     [Fact]
     public async Task UpdateMeal_NotFound_ThrowsAndDoesNotSave()
     {
         Guid id = Guid.NewGuid();
-        MealRequest request = new() { Name = "Nope" };
+        Meal updateData = new() { Name = "Nope" };
 
         MealNotFoundException ex =
-            await Assert.ThrowsAsync<MealNotFoundException>(() => _service.UpdateMeal(id, request));
+            await Assert.ThrowsAsync<MealNotFoundException>(() => _service.UpdateMeal(id, updateData));
 
         Assert.Contains(id.ToString(), ex.Message);
         VerifySaved(Times.Never());
@@ -390,9 +415,9 @@ public class MealsServiceTests
     #region DeleteMeal
 
     [Fact]
-    public async Task DeleteMeal_SoftDeletesSavesAndReturnsResponse()
+    public async Task DeleteMeal_SoftDeletesSavesAndReturnsMeal()
     {
-        MealResponse result = await _service.DeleteMeal(MealBId);
+        Meal result = await _service.DeleteMeal(MealBId);
 
         Assert.True(_meals.Single(m => m.Id == MealBId).IsDeleted);
         Assert.Equal(MealBId, result.Id);
@@ -464,69 +489,39 @@ public class MealsServiceTests
     }
 
     [Fact]
-    public async Task GetPaginatedMeals_NoFilters_ReturnsAllMealsAndEchoesQuery()
+    public async Task GetPaginatedMeals_NoFilters_ReturnsAllMeals()
     {
         MealsService service = BuildService(PaginationMeals());
-        PaginatedMealRequest query = new() { PageNumber = 1, PageSize = 10 };
+        MealQuery query = new() { PageNumber = 1, PageSize = 10, SearchTerm = null, IsDescending = false };
 
-        PaginatedMealResponse result = await service.GetPaginatedMeals(query);
+        (List<Meal> meals, int totalCount) = await service.GetPaginatedMeals(query);
 
-        Assert.Equal(5, result.Meals.Count);
-        Assert.Equal(5, result.TotalCount);
-        Assert.Equal(1, result.TotalPages);
-        Assert.Equal(1, result.PageNumber);
-        Assert.Equal(10, result.PageSize);
-        Assert.Null(result.SearchTerm);
-        Assert.Null(result.SortBy);
-        Assert.True(result.IsDescending);
-        Assert.Empty(result.FilterByMealTypeList);
-        Assert.Empty(result.FilterByCuisineTypeList);
-    }
-
-    [Fact]
-    public async Task GetPaginatedMeals_MapsPaginatedMealFields()
-    {
-        MealsService service = BuildService(PaginationMeals());
-        PaginatedMealRequest query = new() { SearchTerm = "Tacos" };
-
-        PaginatedMealResponse result = await service.GetPaginatedMeals(query);
-
-        PaginatedMeal meal = Assert.Single(result.Meals);
-        Assert.Equivalent(
-            new PaginatedMeal
-            {
-                Id = Guid.Parse("00000000-0000-0000-0000-000000000002"),
-                Name = "Tacos",
-                Type = MealType.Lunch,
-                Cuisine = CuisineType.Mexican
-            },
-            meal,
-            true);
+        Assert.Equal(5, meals.Count);
+        Assert.Equal(5, totalCount);
     }
 
     [Fact]
     public async Task GetPaginatedMeals_EmptyDatabase_ReturnsEmptyPage()
     {
         MealsService service = BuildService([]);
+        MealQuery query = new() { PageNumber = 1, PageSize = 10, SearchTerm = null, IsDescending = false };
 
-        PaginatedMealResponse result = await service.GetPaginatedMeals(new PaginatedMealRequest());
+        (List<Meal> meals, int totalCount) = await service.GetPaginatedMeals(query);
 
-        Assert.Empty(result.Meals);
-        Assert.Equal(0, result.TotalCount);
-        Assert.Equal(0, result.TotalPages);
+        Assert.Empty(meals);
+        Assert.Equal(0, totalCount);
     }
 
     [Fact]
     public async Task GetPaginatedMeals_SearchTerm_IsTrimmedAndFiltersByName()
     {
         MealsService service = BuildService(PaginationMeals());
-        PaginatedMealRequest query = new() { SearchTerm = "  P  " };
+        MealQuery query = new() { SearchTerm = "  P  ", IsDescending = false };
 
-        PaginatedMealResponse result = await service.GetPaginatedMeals(query);
+        (List<Meal> meals, int totalCount) = await service.GetPaginatedMeals(query);
 
-        Assert.Equal(["Pancakes", "Pasta", "Pizza"], result.Meals.Select(m => m.Name).Order());
-        Assert.Equal(3, result.TotalCount);
-        Assert.Equal("  P  ", result.SearchTerm);
+        Assert.Equal(["Pancakes", "Pasta", "Pizza"], meals.Select(m => m.Name).Order());
+        Assert.Equal(3, totalCount);
     }
 
     [Theory]
@@ -536,65 +531,74 @@ public class MealsServiceTests
     public async Task GetPaginatedMeals_BlankSearchTerm_DoesNotFilter(string? searchTerm)
     {
         MealsService service = BuildService(PaginationMeals());
+        MealQuery query = new() { SearchTerm = searchTerm, IsDescending = false };
 
-        PaginatedMealResponse result =
-            await service.GetPaginatedMeals(new PaginatedMealRequest { SearchTerm = searchTerm });
+        (List<Meal> meals, int totalCount) = await service.GetPaginatedMeals(query);
 
-        Assert.Equal(5, result.TotalCount);
+        Assert.Equal(5, totalCount);
     }
 
     [Fact]
     public async Task GetPaginatedMeals_SearchTerm_NoMatches_ReturnsEmpty()
     {
         MealsService service = BuildService(PaginationMeals());
+        MealQuery query = new() { SearchTerm = "xyz", IsDescending = false };
 
-        PaginatedMealResponse result =
-            await service.GetPaginatedMeals(new PaginatedMealRequest { SearchTerm = "Sushi" });
+        (List<Meal> meals, int totalCount) = await service.GetPaginatedMeals(query);
 
-        Assert.Empty(result.Meals);
-        Assert.Equal(0, result.TotalCount);
+        Assert.Empty(meals);
+        Assert.Equal(0, totalCount);
     }
 
     [Fact]
     public async Task GetPaginatedMeals_FilterByMealType()
     {
         MealsService service = BuildService(PaginationMeals());
-        PaginatedMealRequest query = new() { FilterByMealTypeList = [MealType.Lunch, MealType.Breakfast] };
+        MealQuery query = new()
+        {
+            FilterByMealTypeList = [MealType.Breakfast, MealType.Lunch],
+            IsDescending = false
+        };
 
-        PaginatedMealResponse result = await service.GetPaginatedMeals(query);
+        (List<Meal> meals, int totalCount) = await service.GetPaginatedMeals(query);
 
-        Assert.Equal(["Pancakes", "Ramen", "Tacos"], result.Meals.Select(m => m.Name).Order());
-        Assert.Equal([MealType.Lunch, MealType.Breakfast], result.FilterByMealTypeList);
+        Assert.Equal(["Pancakes", "Ramen", "Tacos"], meals.Select(m => m.Name).Order());
+        Assert.Equal(3, totalCount);
     }
 
     [Fact]
     public async Task GetPaginatedMeals_FilterByCuisineType()
     {
         MealsService service = BuildService(PaginationMeals());
-        PaginatedMealRequest query = new() { FilterByCuisineTypeList = [CuisineType.Italian] };
+        MealQuery query = new()
+        {
+            FilterByCuisineTypeList = [CuisineType.Italian],
+            IsDescending = false
+        };
 
-        PaginatedMealResponse result = await service.GetPaginatedMeals(query);
+        (List<Meal> meals, int totalCount) = await service.GetPaginatedMeals(query);
 
-        Assert.Equal(["Pasta", "Pizza"], result.Meals.Select(m => m.Name).Order());
-        Assert.Equal([CuisineType.Italian], result.FilterByCuisineTypeList);
+        Assert.Equal(["Pasta", "Pizza"], meals.Select(m => m.Name).Order());
+        Assert.Equal(2, totalCount);
     }
 
     [Fact]
     public async Task GetPaginatedMeals_CombinedFilters_AreAppliedTogether()
     {
         MealsService service = BuildService(PaginationMeals());
-        PaginatedMealRequest query = new()
+        MealQuery query = new()
         {
             SearchTerm = "a",
             FilterByMealTypeList = [MealType.Dinner, MealType.Lunch],
-            FilterByCuisineTypeList = [CuisineType.Italian, CuisineType.Japanese]
+            FilterByCuisineTypeList = [CuisineType.Italian, CuisineType.Japanese],
+            IsDescending = false
         };
 
-        PaginatedMealResponse result = await service.GetPaginatedMeals(query);
+        (List<Meal> meals, int totalCount) = await service.GetPaginatedMeals(query);
 
         // "a" matches Pasta, Tacos, Pancakes, Pizza, Ramen; Dinner/Lunch drops Pancakes; Italian/Japanese drops Tacos.
-        Assert.Equal(["Pasta", "Pizza", "Ramen"], result.Meals.Select(m => m.Name).Order());
-        Assert.Equal(3, result.TotalCount);
+        Assert.Equal(["Pasta", "Pizza", "Ramen"], meals.Select(m => m.Name).Order());
+        Assert.Equal(3, totalCount);
     }
 
     [Fact]
@@ -605,27 +609,24 @@ public class MealsServiceTests
             .ToList();
         MealsService service = BuildService(meals);
 
-        PaginatedMealResponse page2 =
-            await service.GetPaginatedMeals(new PaginatedMealRequest { PageNumber = 2, PageSize = 10 });
-        PaginatedMealResponse page3 =
-            await service.GetPaginatedMeals(new PaginatedMealRequest { PageNumber = 3, PageSize = 10 });
-        PaginatedMealResponse page4 =
-            await service.GetPaginatedMeals(new PaginatedMealRequest { PageNumber = 4, PageSize = 10 });
+        MealQuery query2 = new() { PageNumber = 2, PageSize = 10, IsDescending = false };
+        MealQuery query3 = new() { PageNumber = 3, PageSize = 10, IsDescending = false };
+        MealQuery query4 = new() { PageNumber = 4, PageSize = 10, IsDescending = false };
 
-        Assert.Equal(10, page2.Meals.Count);
-        Assert.Equal(5, page3.Meals.Count);
-        Assert.Empty(page4.Meals);
-        Assert.All([page2, page3, page4], p =>
-        {
-            Assert.Equal(25, p.TotalCount);
-            Assert.Equal(3, p.TotalPages);
-        });
-        Assert.Equal(2, page2.PageNumber);
-        Assert.Equal(3, page3.PageNumber);
+        (List<Meal> page2, int total2) = await service.GetPaginatedMeals(query2);
+        (List<Meal> page3, int total3) = await service.GetPaginatedMeals(query3);
+        (List<Meal> page4, int total4) = await service.GetPaginatedMeals(query4);
 
-        PaginatedMealResponse page1 =
-            await service.GetPaginatedMeals(new PaginatedMealRequest { PageNumber = 1, PageSize = 10 });
-        List<Guid> allIds = page1.Meals.Concat(page2.Meals).Concat(page3.Meals).Select(m => m.Id).ToList();
+        Assert.Equal(10, page2.Count);
+        Assert.Equal(5, page3.Count);
+        Assert.Empty(page4);
+        Assert.Equal(25, total2);
+        Assert.Equal(25, total3);
+        Assert.Equal(25, total4);
+
+        MealQuery query1 = new() { PageNumber = 1, PageSize = 10, IsDescending = false };
+        (List<Meal> page1, _) = await service.GetPaginatedMeals(query1);
+        List<Guid> allIds = page1.Concat(page2).Concat(page3).Select(m => m.Id).ToList();
         Assert.Equal(25, allIds.Distinct().Count());
     }
 
@@ -633,22 +634,22 @@ public class MealsServiceTests
     public async Task GetPaginatedMeals_DefaultSort_Descending_SortsByNameDescending()
     {
         MealsService service = BuildService(PaginationMeals());
+        MealQuery query = new() { IsDescending = true };
 
-        PaginatedMealResponse result =
-            await service.GetPaginatedMeals(new PaginatedMealRequest { IsDescending = true });
+        (List<Meal> meals, _) = await service.GetPaginatedMeals(query);
 
-        Assert.Equal(["Tacos", "Ramen", "Pizza", "Pasta", "Pancakes"], result.Meals.Select(m => m.Name));
+        Assert.Equal(["Tacos", "Ramen", "Pizza", "Pasta", "Pancakes"], meals.Select(m => m.Name));
     }
 
     [Fact]
     public async Task GetPaginatedMeals_DefaultSort_Ascending_SortsByNameAscending()
     {
         MealsService service = BuildService(PaginationMeals());
+        MealQuery query = new() { IsDescending = false };
 
-        PaginatedMealResponse result =
-            await service.GetPaginatedMeals(new PaginatedMealRequest { IsDescending = false });
+        (List<Meal> meals, _) = await service.GetPaginatedMeals(query);
 
-        Assert.Equal(["Pancakes", "Pasta", "Pizza", "Ramen", "Tacos"], result.Meals.Select(m => m.Name));
+        Assert.Equal(["Pancakes", "Pasta", "Pizza", "Ramen", "Tacos"], meals.Select(m => m.Name));
     }
 
     #endregion

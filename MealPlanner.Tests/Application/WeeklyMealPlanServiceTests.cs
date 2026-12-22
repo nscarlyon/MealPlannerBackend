@@ -122,7 +122,7 @@ public class WeeklyMealPlanServiceTests
     [Fact]
     public async Task GetWeeklyMealPlanById_ReturnsPlanWithItemsSortedByDateThenSortOrder()
     {
-        WeeklyMealPlanResponse result = await _service.GetWeeklyMealPlanById(PlanId);
+        WeeklyMealPlan result = await _service.GetWeeklyMealPlanById(PlanId);
 
         Assert.Equal(PlanId, result.Id);
         Assert.Equal(Monday, result.WeekStartDate);
@@ -134,9 +134,9 @@ public class WeeklyMealPlanServiceTests
     [Fact]
     public async Task GetWeeklyMealPlanById_MapsItemFields()
     {
-        WeeklyMealPlanResponse result = await _service.GetWeeklyMealPlanById(PlanId);
+        WeeklyMealPlan result = await _service.GetWeeklyMealPlanById(PlanId);
 
-        MealPlanItemResponse first = result.Items[0];
+        MealPlanItem first = result.Items.ToList()[0];
         Assert.Equal(Guid.Parse("b0000000-0000-0000-0000-000000000001"), first.Id);
         Assert.Equal(Monday, first.Date);
         Assert.Equal(0, first.SortOrder);
@@ -148,7 +148,7 @@ public class WeeklyMealPlanServiceTests
     [Fact]
     public async Task GetWeeklyMealPlanById_PlanWithoutItems_ReturnsEmptyItems()
     {
-        WeeklyMealPlanResponse result = await _service.GetWeeklyMealPlanById(OtherPlanId);
+        WeeklyMealPlan result = await _service.GetWeeklyMealPlanById(OtherPlanId);
 
         Assert.Equal(OtherPlanId, result.Id);
         Assert.Empty(result.Items);
@@ -172,7 +172,7 @@ public class WeeklyMealPlanServiceTests
     [Fact]
     public async Task GetWeeklyMealPlanByStartDate_ReturnsMatchingPlan()
     {
-        WeeklyMealPlanResponse? result = await _service.GetWeeklyMealPlanByStartDate(NextMonday);
+        WeeklyMealPlan? result = await _service.GetWeeklyMealPlanByStartDate(NextMonday);
 
         Assert.NotNull(result);
         Assert.Equal(OtherPlanId, result.Id);
@@ -182,7 +182,7 @@ public class WeeklyMealPlanServiceTests
     [Fact]
     public async Task GetWeeklyMealPlanByStartDate_IncludesSortedItems()
     {
-        WeeklyMealPlanResponse? result = await _service.GetWeeklyMealPlanByStartDate(Monday);
+        WeeklyMealPlan? result = await _service.GetWeeklyMealPlanByStartDate(Monday);
 
         Assert.NotNull(result);
         Assert.Equal(["Pancakes", "Curry", "Lasagna"], result.Items.Select(i => i.Meal.Name));
@@ -193,7 +193,7 @@ public class WeeklyMealPlanServiceTests
     [InlineData(2026, 11, 17)] // a date inside an existing week, but not its start
     public async Task GetWeeklyMealPlanByStartDate_NoPlanStartingOnDate_ReturnsNull(int year, int month, int day)
     {
-        WeeklyMealPlanResponse? result = await _service.GetWeeklyMealPlanByStartDate(new DateOnly(year, month, day));
+        WeeklyMealPlan? result = await _service.GetWeeklyMealPlanByStartDate(new DateOnly(year, month, day));
 
         Assert.Null(result);
     }
@@ -206,9 +206,9 @@ public class WeeklyMealPlanServiceTests
     public async Task CreateWeeklyMealPlan_WithoutItems_AddsPlanSavesAndReturnsResponse()
     {
         DateOnly start = Monday.AddDays(14);
-        WeeklyMealPlanRequest request = new() { WeekStartDate = start };
+        WeeklyMealPlan request = new() { WeekStartDate = start };
 
-        WeeklyMealPlanResponse result = await _service.CreateWeeklyMealPlan(request);
+        WeeklyMealPlan result = await _service.CreateWeeklyMealPlan(request);
 
         Assert.Equal(start, result.WeekStartDate);
         Assert.Equal(start.AddDays(6), result.WeekEndDate);
@@ -225,13 +225,13 @@ public class WeeklyMealPlanServiceTests
     {
         SimulateMealIncludeOnSave();
         DateOnly start = Monday.AddDays(14);
-        WeeklyMealPlanRequest request = new()
+        WeeklyMealPlan request = new()
         {
             WeekStartDate = start,
             Items =
             [
-                new MealPlanItemRequest { Date = start, SortOrder = 0, MealId = PancakesId },
-                new MealPlanItemRequest { Date = start.AddDays(2), SortOrder = 1, MealId = CurryId }
+                new MealPlanItem { Date = start, SortOrder = 0, MealId = PancakesId },
+                new MealPlanItem { Date = start.AddDays(2), SortOrder = 1, MealId = CurryId }
             ]
         };
 
@@ -262,7 +262,7 @@ public class WeeklyMealPlanServiceTests
     public async Task CreateWeeklyMealPlan_NotMonday_ThrowsAndDoesNotAdd(int year, int month, int day)
     {
         DateOnly start = new(year, month, day);
-        WeeklyMealPlanRequest request = new() { WeekStartDate = start };
+        WeeklyMealPlan request = new() { WeekStartDate = start };
 
         InvalidWeekStartDateException ex =
             await Assert.ThrowsAsync<InvalidWeekStartDateException>(() => _service.CreateWeeklyMealPlan(request));
@@ -275,7 +275,7 @@ public class WeeklyMealPlanServiceTests
     [Fact]
     public async Task CreateWeeklyMealPlan_PlanAlreadyExistsForWeek_ThrowsAndDoesNotAdd()
     {
-        WeeklyMealPlanRequest request = new() { WeekStartDate = Monday };
+        WeeklyMealPlan request = new() { WeekStartDate = Monday };
 
         WeeklyMealPlanAlreadyExistsException ex =
             await Assert.ThrowsAsync<WeeklyMealPlanAlreadyExistsException>(() =>
@@ -300,17 +300,17 @@ public class WeeklyMealPlanServiceTests
         _mockItems.Setup(x => x.RemoveRange(It.IsAny<IEnumerable<MealPlanItem>>()))
             .Callback<IEnumerable<MealPlanItem>>(items => removed = items.ToList());
 
-        WeeklyMealPlanRequest request = new()
+        WeeklyMealPlan request = new()
         {
             WeekStartDate = Monday,
             Items =
             [
-                new MealPlanItemRequest { Date = Monday.AddDays(3), SortOrder = 0, MealId = LasagnaId },
-                new MealPlanItemRequest { Date = Monday.AddDays(2), SortOrder = 0, MealId = CurryId }
+                new MealPlanItem { Date = Monday.AddDays(3), SortOrder = 0, MealId = LasagnaId },
+                new MealPlanItem { Date = Monday.AddDays(2), SortOrder = 0, MealId = CurryId }
             ]
         };
 
-        WeeklyMealPlanResponse result = await _service.UpdateWeeklyMealPlan(PlanId, request);
+        WeeklyMealPlan result = await _service.UpdateWeeklyMealPlan(PlanId, request);
 
         Assert.NotNull(removed);
         Assert.Equal(originalItems, removed);
@@ -331,9 +331,9 @@ public class WeeklyMealPlanServiceTests
     {
         SimulateMealIncludeOnSave();
         DateOnly newStart = Monday.AddDays(28);
-        WeeklyMealPlanRequest request = new() { WeekStartDate = newStart };
+        WeeklyMealPlan request = new() { WeekStartDate = newStart };
 
-        WeeklyMealPlanResponse result = await _service.UpdateWeeklyMealPlan(PlanId, request);
+        WeeklyMealPlan result = await _service.UpdateWeeklyMealPlan(PlanId, request);
 
         WeeklyMealPlan plan = _plans.Single(p => p.Id == PlanId);
         Assert.Equal(newStart, plan.WeekStartDate);
@@ -346,9 +346,9 @@ public class WeeklyMealPlanServiceTests
     public async Task UpdateWeeklyMealPlan_WithNoItems_ClearsAllItems()
     {
         SimulateMealIncludeOnSave();
-        WeeklyMealPlanRequest request = new() { WeekStartDate = Monday };
+        WeeklyMealPlan request = new() { WeekStartDate = Monday };
 
-        WeeklyMealPlanResponse result = await _service.UpdateWeeklyMealPlan(PlanId, request);
+        WeeklyMealPlan result = await _service.UpdateWeeklyMealPlan(PlanId, request);
 
         Assert.Empty(_plans.Single(p => p.Id == PlanId).Items);
         Assert.Empty(result.Items);
@@ -359,10 +359,10 @@ public class WeeklyMealPlanServiceTests
     public async Task UpdateWeeklyMealPlan_DoesNotAffectOtherPlans()
     {
         SimulateMealIncludeOnSave();
-        WeeklyMealPlanRequest request = new()
+        WeeklyMealPlan request = new()
         {
             WeekStartDate = Monday,
-            Items = [new MealPlanItemRequest { Date = Monday, SortOrder = 0, MealId = CurryId }]
+            Items = [new MealPlanItem { Date = Monday, SortOrder = 0, MealId = CurryId }]
         };
 
         await _service.UpdateWeeklyMealPlan(PlanId, request);
@@ -376,7 +376,7 @@ public class WeeklyMealPlanServiceTests
     public async Task UpdateWeeklyMealPlan_NotFound_ThrowsAndDoesNotSave()
     {
         Guid id = Guid.NewGuid();
-        WeeklyMealPlanRequest request = new() { WeekStartDate = Monday };
+        WeeklyMealPlan request = new() { WeekStartDate = Monday };
 
         WeeklyMealPlanNotFoundException ex =
             await Assert.ThrowsAsync<WeeklyMealPlanNotFoundException>(() =>

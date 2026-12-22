@@ -1,8 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 
+using MealPlanner.Api.DTOs.Responses;
 using MealPlanner.Infrastructure.Entities.Meals;
 
-namespace MealPlanner.Application.Meals;
+namespace MealPlanner.Api.DTOs.Requests;
 
 public record MealRequest
 {
@@ -18,5 +19,5 @@ public record MealRequest
 
     public CuisineType Cuisine { get; init; } = CuisineType.None;
 
-    public List<MealIngredient> Ingredients { get; init; } = [];
+    public List<MealIngredientResponse> Ingredients { get; init; } = [];
 }

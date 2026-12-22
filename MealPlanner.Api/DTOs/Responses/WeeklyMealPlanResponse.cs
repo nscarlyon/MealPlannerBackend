@@ -1,6 +1,4 @@
-using MealPlanner.Application.Meals;
-
-namespace MealPlanner.Application.MealPlan;
+namespace MealPlanner.Api.DTOs.Responses;
 
 public record WeeklyMealPlanResponse
 {

@@ -1,6 +1,6 @@
 using MealPlanner.Infrastructure.Entities.Meals;
 
-namespace MealPlanner.Application.Meals;
+namespace MealPlanner.Api.DTOs.Responses;
 
 public record MealResponse
 {
@@ -16,10 +16,10 @@ public record MealResponse
 
     public CuisineType Cuisine { get; init; } = CuisineType.None;
 
-    public List<MealIngredient> Ingredients { get; init; } = [];
+    public List<MealIngredientResponse> Ingredients { get; init; } = [];
 }
 
-public record MealIngredient
+public record MealIngredientResponse
 {
     public Guid IngredientId { get; init; }
 
