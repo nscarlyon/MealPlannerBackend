@@ -19,7 +19,7 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
         return plan ?? throw new WeeklyMealPlanNotFoundException(id);
     }
 
-    public async Task<WeeklyMealPlan?> GetWeeklyMealPlanByStartDate(DateOnly startDate)
+    public async Task<WeeklyMealPlan> GetWeeklyMealPlanByStartDate(DateOnly startDate)
     {
         WeeklyMealPlan? plan = await context.WeeklyMealPlans
             .AsNoTracking()

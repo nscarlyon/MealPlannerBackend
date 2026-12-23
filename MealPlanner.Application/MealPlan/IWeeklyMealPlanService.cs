@@ -8,5 +8,5 @@ public interface IWeeklyMealPlanService
     Task<WeeklyMealPlan> CreateWeeklyMealPlan(WeeklyMealPlan request);
     Task<WeeklyMealPlan> UpdateWeeklyMealPlan(Guid id, WeeklyMealPlan request);
     Task DeleteWeeklyMealPlan(Guid id);
-    Task<WeeklyMealPlan?> GetWeeklyMealPlanByStartDate(DateOnly startDate);
+    Task<WeeklyMealPlan> GetWeeklyMealPlanByStartDate(DateOnly startDate);
 }

@@ -14,7 +14,7 @@ public class WeeklyMealPlanController(IWeeklyMealPlanService weeklyMealPlanServi
     [HttpGet("{startDate}")]
     public async Task<ActionResult<WeeklyMealPlanResponse>> Get(DateOnly startDate)
     {
-        WeeklyMealPlan? result = await weeklyMealPlanService.GetWeeklyMealPlanByStartDate(startDate);
+        WeeklyMealPlan result = await weeklyMealPlanService.GetWeeklyMealPlanByStartDate(startDate);
         return Ok(result.FromEntity());
     }
 
