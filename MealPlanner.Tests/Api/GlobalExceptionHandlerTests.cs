@@ -58,6 +58,7 @@ public class GlobalExceptionHandlerTests
     {
         Guid mealId = Guid.NewGuid();
         Guid mealPlanId = Guid.NewGuid();
+        Guid restaurantId = Guid.NewGuid();
         DateOnly invalidDate = new(2026, 11, 8); // Sunday
         DateOnly existingDate = new(2026, 11, 9); // Monday
 
@@ -70,6 +71,10 @@ public class GlobalExceptionHandlerTests
             {
                 new MealNotFoundException(mealId), StatusCodes.Status404NotFound, "Meal Not Found",
                 $"Meal with ID '{mealId}' was not found."
+            },
+            {
+                new RestaurantNotFoundException(restaurantId), StatusCodes.Status404NotFound, "Restaurant Not Found",
+                $"Restaurant with ID '{restaurantId}' was not found."
             },
             {
                 new WeeklyMealPlanNotFoundException(mealPlanId), StatusCodes.Status404NotFound,

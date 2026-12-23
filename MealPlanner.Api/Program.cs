@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using MealPlanner.Api.ExceptionHandling;
 using MealPlanner.Application.MealPlan;
 using MealPlanner.Application.Meals;
+using MealPlanner.Application.Restaurants;
 using MealPlanner.Infrastructure.DependencyInjection;
 
 using Microsoft.AspNetCore.Mvc;
@@ -56,6 +57,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddScoped<IMealsService, MealsService>();
 builder.Services.AddScoped<IWeeklyMealPlanService, WeeklyMealPlanService>();
 builder.Services.AddScoped<IMonthlyMealPlanService, MonthlyMealPlanService>();
+builder.Services.AddScoped<IRestaurantsService, RestaurantsService>();
 
 WebApplication app = builder.Build();
 app.UseExceptionHandler();
