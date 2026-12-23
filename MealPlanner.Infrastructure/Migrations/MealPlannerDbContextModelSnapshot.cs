@@ -140,6 +140,50 @@ namespace MealPlanner.Infrastructure.Migrations
                     b.ToTable("MealIngredient");
                 });
 
+            modelBuilder.Entity("MealPlanner.Infrastructure.Entities.PreparedMeals.PreparedMeal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Cuisine")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorId");
+
+                    b.ToTable("PreparedMeals");
+                });
+
+            modelBuilder.Entity("MealPlanner.Infrastructure.Entities.PreparedMeals.Vendor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Vendors");
+                });
+
             modelBuilder.Entity("MealPlanner.Infrastructure.Entities.Restaurants.Restaurant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -201,6 +245,17 @@ namespace MealPlanner.Infrastructure.Migrations
                     b.Navigation("Meal");
                 });
 
+            modelBuilder.Entity("MealPlanner.Infrastructure.Entities.PreparedMeals.PreparedMeal", b =>
+                {
+                    b.HasOne("MealPlanner.Infrastructure.Entities.PreparedMeals.Vendor", "Vendor")
+                        .WithMany("PreparedMeals")
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Vendor");
+                });
+
             modelBuilder.Entity("MealPlanner.Infrastructure.Entities.MealPlan.WeeklyMealPlan", b =>
                 {
                     b.Navigation("Items");
@@ -214,6 +269,11 @@ namespace MealPlanner.Infrastructure.Migrations
             modelBuilder.Entity("MealPlanner.Infrastructure.Entities.Meals.Meal", b =>
                 {
                     b.Navigation("Ingredients");
+                });
+
+            modelBuilder.Entity("MealPlanner.Infrastructure.Entities.PreparedMeals.Vendor", b =>
+                {
+                    b.Navigation("PreparedMeals");
                 });
 #pragma warning restore 612, 618
         }

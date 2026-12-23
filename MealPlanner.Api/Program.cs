@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using MealPlanner.Api.ExceptionHandling;
 using MealPlanner.Application.MealPlan;
 using MealPlanner.Application.Meals;
+using MealPlanner.Application.PreparedMeals;
 using MealPlanner.Application.Restaurants;
 using MealPlanner.Infrastructure.DependencyInjection;
 
@@ -58,6 +59,7 @@ builder.Services.AddScoped<IMealsService, MealsService>();
 builder.Services.AddScoped<IWeeklyMealPlanService, WeeklyMealPlanService>();
 builder.Services.AddScoped<IMonthlyMealPlanService, MonthlyMealPlanService>();
 builder.Services.AddScoped<IRestaurantsService, RestaurantsService>();
+builder.Services.AddScoped<IVendorsService, VendorsService>();
 
 WebApplication app = builder.Build();
 app.UseExceptionHandler();

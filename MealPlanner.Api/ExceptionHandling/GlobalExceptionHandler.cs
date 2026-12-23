@@ -34,6 +34,13 @@ public class GlobalExceptionHandler(
                 Detail = exception.Message
             },
 
+            VendorNotFoundException => new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = "Vendor Not Found",
+                Detail = exception.Message
+            },
+
             WeeklyMealPlanNotFoundException => new ProblemDetails
             {
                 Status = StatusCodes.Status404NotFound,
