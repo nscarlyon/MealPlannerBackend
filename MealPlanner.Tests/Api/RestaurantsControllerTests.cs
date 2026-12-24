@@ -42,11 +42,12 @@ public class RestaurantsControllerTests
                 && q.PageSize == 20
                 && q.SearchTerm == "Trattoria"
                 && !q.IsDescending
-                && q.FilterByCuisineTypeList.Single() == CuisineType.Italian)))
+                && q.FilterByCuisineTypeList.Single() == CuisineType.Italian), TestContext.Current.CancellationToken))
             .ReturnsAsync(([BuildRestaurant()], 21));
 
         // Act
-        ActionResult<PaginatedRestaurantResponse> result = await _controller.Get(query);
+        ActionResult<PaginatedRestaurantResponse> result =
+            await _controller.Get(query, TestContext.Current.CancellationToken);
 
         // Assert
         OkObjectResult okResult = Assert.IsType<OkObjectResult>(result.Result);
@@ -65,10 +66,13 @@ public class RestaurantsControllerTests
     public async Task GetById_ReturnsMappedRestaurantResponse()
     {
         // Arrange
-        _restaurantsService.Setup(x => x.GetRestaurantById(RestaurantId)).ReturnsAsync(BuildRestaurant());
+        _restaurantsService
+            .Setup(x => x.GetRestaurantById(RestaurantId, TestContext.Current.CancellationToken))
+            .ReturnsAsync(BuildRestaurant());
 
         // Act
-        ActionResult<RestaurantResponse> result = await _controller.Get(RestaurantId);
+        ActionResult<RestaurantResponse> result =
+            await _controller.Get(RestaurantId, TestContext.Current.CancellationToken);
 
         // Assert
         OkObjectResult okResult = Assert.IsType<OkObjectResult>(result.Result);
@@ -89,11 +93,12 @@ public class RestaurantsControllerTests
             .Setup(x => x.CreateRestaurant(It.Is<Restaurant>(r =>
                 r.Name == "Trattoria"
                 && r.Description == "Fresh pasta"
-                && r.Cuisine == CuisineType.Italian)))
+                && r.Cuisine == CuisineType.Italian), TestContext.Current.CancellationToken))
             .ReturnsAsync(BuildRestaurant());
 
         // Act
-        ActionResult<RestaurantResponse> result = await _controller.Post(request);
+        ActionResult<RestaurantResponse> result =
+            await _controller.Post(request, TestContext.Current.CancellationToken);
 
         // Assert
         CreatedAtActionResult createdResult = Assert.IsType<CreatedAtActionResult>(result.Result);
@@ -116,11 +121,12 @@ public class RestaurantsControllerTests
             .Setup(x => x.UpdateRestaurant(RestaurantId, It.Is<Restaurant>(r =>
                 r.Name == "Trattoria"
                 && r.Description == "Fresh pasta"
-                && r.Cuisine == CuisineType.Italian)))
+                && r.Cuisine == CuisineType.Italian), TestContext.Current.CancellationToken))
             .ReturnsAsync(BuildRestaurant());
 
         // Act
-        ActionResult<RestaurantResponse> result = await _controller.Put(RestaurantId, request);
+        ActionResult<RestaurantResponse> result =
+            await _controller.Put(RestaurantId, request, TestContext.Current.CancellationToken);
 
         // Assert
         OkObjectResult okResult = Assert.IsType<OkObjectResult>(result.Result);
@@ -131,11 +137,11 @@ public class RestaurantsControllerTests
     public async Task Delete_CallsServiceAndReturnsNoContent()
     {
         // Act
-        ActionResult result = await _controller.Delete(RestaurantId);
+        ActionResult result = await _controller.Delete(RestaurantId, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.IsType<NoContentResult>(result);
-        _restaurantsService.Verify(x => x.DeleteRestaurant(RestaurantId), Times.Once);
+        _restaurantsService.Verify(x => x.DeleteRestaurant(RestaurantId, TestContext.Current.CancellationToken), Times.Once);
     }
 
     private static Restaurant BuildRestaurant()

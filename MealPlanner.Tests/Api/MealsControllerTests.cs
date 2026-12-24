@@ -43,11 +43,12 @@ public class MealsControllerTests
             Cuisine = CuisineType.Indian
         };
         _mealsService
-            .Setup(x => x.GetPaginatedMeals(It.IsAny<MealQuery>()))
+            .Setup(x => x.GetPaginatedMeals(It.IsAny<MealQuery>(), TestContext.Current.CancellationToken))
             .ReturnsAsync(([meal], 1));
 
         // Act
-        ActionResult<PaginatedMealResponse> result = await _controller.Get(query);
+        ActionResult<PaginatedMealResponse> result =
+            await _controller.Get(query, TestContext.Current.CancellationToken);
 
         // Assert
         OkObjectResult okResult = Assert.IsType<OkObjectResult>(result.Result);
@@ -80,10 +81,10 @@ public class MealsControllerTests
                 }
             ]
         };
-        _mealsService.Setup(x => x.GetMealById(id)).ReturnsAsync(meal);
+        _mealsService.Setup(x => x.GetMealById(id, TestContext.Current.CancellationToken)).ReturnsAsync(meal);
 
         // Act
-        ActionResult<MealResponse> result = await _controller.Get(id);
+        ActionResult<MealResponse> result = await _controller.Get(id, TestContext.Current.CancellationToken);
 
         // Assert
         OkObjectResult okResult = Assert.IsType<OkObjectResult>(result.Result);
@@ -114,11 +115,12 @@ public class MealsControllerTests
             Type = request.Type
         };
         _mealsService
-            .Setup(x => x.CreateMeal(It.IsAny<Meal>()))
+            .Setup(x => x.CreateMeal(It.IsAny<Meal>(), TestContext.Current.CancellationToken))
             .ReturnsAsync(createdMeal);
 
         // Act
-        ActionResult<MealResponse> actionResult = await _controller.Post(request);
+        ActionResult<MealResponse> actionResult =
+            await _controller.Post(request, TestContext.Current.CancellationToken);
 
         // Assert
         CreatedAtActionResult createdResult = Assert.IsType<CreatedAtActionResult>(actionResult.Result);
@@ -128,7 +130,7 @@ public class MealsControllerTests
         Assert.Equal(createdMeal.Id, response.Id);
         Assert.Equal(createdMeal.Name, response.Name);
         _mealsService.Verify(
-            x => x.CreateMeal(It.Is<Meal>(m => m.Name == request.Name)),
+            x => x.CreateMeal(It.Is<Meal>(m => m.Name == request.Name), TestContext.Current.CancellationToken),
             Times.Once);
     }
 
@@ -153,11 +155,12 @@ public class MealsControllerTests
             Type = request.Type
         };
         _mealsService
-            .Setup(x => x.UpdateMeal(id, It.IsAny<Meal>()))
+            .Setup(x => x.UpdateMeal(id, It.IsAny<Meal>(), TestContext.Current.CancellationToken))
             .ReturnsAsync(updatedMeal);
 
         // Act
-        ActionResult<MealResponse> actionResult = await _controller.Put(id, request);
+        ActionResult<MealResponse> actionResult =
+            await _controller.Put(id, request, TestContext.Current.CancellationToken);
 
         // Assert
         OkObjectResult okResult = Assert.IsType<OkObjectResult>(actionResult.Result);
@@ -165,7 +168,7 @@ public class MealsControllerTests
         Assert.Equal(id, response.Id);
         Assert.Equal(request.Name, response.Name);
         _mealsService.Verify(
-            x => x.UpdateMeal(id, It.Is<Meal>(m => m.Name == request.Name)),
+            x => x.UpdateMeal(id, It.Is<Meal>(m => m.Name == request.Name), TestContext.Current.CancellationToken),
             Times.Once);
     }
 
@@ -175,24 +178,24 @@ public class MealsControllerTests
         // Arrange
         Guid id = Guid.NewGuid();
         Meal deletedMeal = new() { Id = id, Name = "Deleted Meal", IsDeleted = true };
-        _mealsService.Setup(x => x.DeleteMeal(id)).ReturnsAsync(deletedMeal);
+        _mealsService.Setup(x => x.DeleteMeal(id, TestContext.Current.CancellationToken)).ReturnsAsync(deletedMeal);
 
         // Act
-        ActionResult<MealResponse> actionResult = await _controller.Delete(id);
+        ActionResult<MealResponse> actionResult = await _controller.Delete(id, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.IsType<NoContentResult>(actionResult.Result);
-        _mealsService.Verify(x => x.DeleteMeal(id), Times.Once);
+        _mealsService.Verify(x => x.DeleteMeal(id, TestContext.Current.CancellationToken), Times.Once);
     }
 
     [Fact]
     public async Task PostTest_CallsServiceAndReturnsNoContent()
     {
         // Act
-        ActionResult actionResult = await _controller.PostTest();
+        ActionResult actionResult = await _controller.PostTest(TestContext.Current.CancellationToken);
 
         // Assert
         Assert.IsType<NoContentResult>(actionResult);
-        _mealsService.Verify(x => x.CreateTestMeals(), Times.Once);
+        _mealsService.Verify(x => x.CreateTestMeals(TestContext.Current.CancellationToken), Times.Once);
     }
 }

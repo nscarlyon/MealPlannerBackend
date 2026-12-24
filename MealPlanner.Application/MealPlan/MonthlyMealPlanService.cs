@@ -7,7 +7,7 @@ namespace MealPlanner.Application.MealPlan;
 
 public class MonthlyMealPlanService(MealPlannerDbContext context) : IMonthlyMealPlanService
 {
-    public async Task<List<WeeklyMealPlan>> GetMonthlyMealPlan(int year, int month)
+    public async Task<List<WeeklyMealPlan>> GetMonthlyMealPlan(int year, int month, CancellationToken cancellationToken)
     {
         if (month is < 1 or > 12)
         {
@@ -28,7 +28,7 @@ public class MonthlyMealPlanService(MealPlannerDbContext context) : IMonthlyMeal
             .Include(w => w.Items)
             .ThenInclude(i => i.PreparedMeal)
             .OrderBy(w => w.WeekStartDate)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         return weeklyMealPlans;
     }

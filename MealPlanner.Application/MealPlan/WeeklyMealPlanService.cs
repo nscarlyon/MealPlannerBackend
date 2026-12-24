@@ -8,7 +8,7 @@ namespace MealPlanner.Application.MealPlan;
 
 public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPlanService
 {
-    public async Task<WeeklyMealPlan> GetWeeklyMealPlanById(Guid id)
+    public async Task<WeeklyMealPlan> GetWeeklyMealPlanById(Guid id, CancellationToken cancellationToken)
     {
         WeeklyMealPlan? plan = await context.WeeklyMealPlans
             .AsNoTracking()
@@ -18,12 +18,14 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
             .ThenInclude(x => x.Restaurant)
             .Include(x => x.Items)
             .ThenInclude(x => x.PreparedMeal)
-            .FirstOrDefaultAsync(x => x.Id == id);
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
         return plan ?? throw new WeeklyMealPlanNotFoundException(id);
     }
 
-    public async Task<WeeklyMealPlan> GetWeeklyMealPlanByStartDate(DateOnly startDate)
+    public async Task<WeeklyMealPlan> GetWeeklyMealPlanByStartDate(
+        DateOnly startDate,
+        CancellationToken cancellationToken)
     {
         WeeklyMealPlan? plan = await context.WeeklyMealPlans
             .AsNoTracking()
@@ -33,12 +35,12 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
             .ThenInclude(x => x.Restaurant)
             .Include(x => x.Items)
             .ThenInclude(x => x.PreparedMeal)
-            .FirstOrDefaultAsync(x => x.WeekStartDate == startDate);
+            .FirstOrDefaultAsync(x => x.WeekStartDate == startDate, cancellationToken);
 
         return plan ?? throw new WeeklyMealPlanNotFoundException(startDate);
     }
 
-    public async Task<WeeklyMealPlan> CreateWeeklyMealPlan(WeeklyMealPlan plan)
+    public async Task<WeeklyMealPlan> CreateWeeklyMealPlan(WeeklyMealPlan plan, CancellationToken cancellationToken)
     {
         if (plan.WeekStartDate.DayOfWeek != DayOfWeek.Monday)
         {
@@ -47,7 +49,8 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
 
         ValidateItems(plan.Items);
 
-        bool anyAsync = await context.WeeklyMealPlans.AnyAsync(x => x.WeekStartDate == plan.WeekStartDate);
+        bool anyAsync =
+            await context.WeeklyMealPlans.AnyAsync(x => x.WeekStartDate == plan.WeekStartDate, cancellationToken);
         
         if (anyAsync)
         {
@@ -55,7 +58,7 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
         }
 
         context.WeeklyMealPlans.Add(plan);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(cancellationToken);
         WeeklyMealPlan createdPlan = await context.WeeklyMealPlans
             .Include(x => x.Items)
             .ThenInclude(x => x.Meal)
@@ -63,18 +66,21 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
             .ThenInclude(x => x.Restaurant)
             .Include(x => x.Items)
             .ThenInclude(x => x.PreparedMeal)
-            .SingleAsync(x => x.Id == plan.Id);
+            .SingleAsync(x => x.Id == plan.Id, cancellationToken);
 
         return createdPlan;
     }
 
-    public async Task<WeeklyMealPlan> UpdateWeeklyMealPlan(Guid id, WeeklyMealPlan request)
+    public async Task<WeeklyMealPlan> UpdateWeeklyMealPlan(
+        Guid id,
+        WeeklyMealPlan request,
+        CancellationToken cancellationToken)
     {
         ValidateItems(request.Items);
 
         WeeklyMealPlan? plan = await context.WeeklyMealPlans
             .Include(x => x.Items)
-            .FirstOrDefaultAsync(x => x.Id == id);
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
         if (plan is null)
         {
@@ -92,7 +98,7 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
             plan.Items.Add(item);
         }
 
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(cancellationToken);
 
         var updatedPlan = await context.WeeklyMealPlans
             .Include(x => x.Items)
@@ -101,15 +107,15 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
             .ThenInclude(x => x.Restaurant)
             .Include(x => x.Items)
             .ThenInclude(x => x.PreparedMeal)
-            .SingleAsync(x => x.Id == id);
+            .SingleAsync(x => x.Id == id, cancellationToken);
 
         return updatedPlan;
     }
 
-    public async Task DeleteWeeklyMealPlan(Guid id)
+    public async Task DeleteWeeklyMealPlan(Guid id, CancellationToken cancellationToken)
     {
         WeeklyMealPlan? plan = await context.WeeklyMealPlans
-            .FirstOrDefaultAsync(x => x.Id == id);
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
         if (plan == null)
         {
@@ -117,7 +123,7 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
         }
 
         context.WeeklyMealPlans.Remove(plan);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>

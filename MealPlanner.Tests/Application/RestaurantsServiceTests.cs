@@ -36,8 +36,9 @@ public class RestaurantsServiceTests
         ];
 
         _mockRestaurants = restaurants.BuildMockDbSet();
-        _mockRestaurants.Setup(x => x.FindAsync(It.IsAny<object[]>()))
-            .Returns<object[]>(ids => ValueTask.FromResult(restaurants.FirstOrDefault(r => r.Id == (Guid)ids[0])));
+        _mockRestaurants.Setup(x => x.FindAsync(It.IsAny<object[]>(), It.IsAny<CancellationToken>()))
+            .Returns<object[], CancellationToken>((ids, _) =>
+                ValueTask.FromResult(restaurants.FirstOrDefault(r => r.Id == (Guid)ids[0])));
 
         _db = new Mock<MealPlannerDbContext>(new DbContextOptions<MealPlannerDbContext>());
         _db.Setup(x => x.Restaurants).Returns(_mockRestaurants.Object);
@@ -48,7 +49,7 @@ public class RestaurantsServiceTests
     public async Task GetRestaurantById_ReturnsRestaurant()
     {
         // Act
-        Restaurant result = await _service.GetRestaurantById(RestaurantAId);
+        Restaurant result = await _service.GetRestaurantById(RestaurantAId, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(RestaurantAId, result.Id);
@@ -60,7 +61,8 @@ public class RestaurantsServiceTests
     {
         // Act
         RestaurantNotFoundException ex =
-            await Assert.ThrowsAsync<RestaurantNotFoundException>(() => _service.GetRestaurantById(MissingId));
+            await Assert.ThrowsAsync<RestaurantNotFoundException>(() =>
+                _service.GetRestaurantById(MissingId, TestContext.Current.CancellationToken));
 
         // Assert
         Assert.Contains(MissingId.ToString(), ex.Message);
@@ -76,7 +78,8 @@ public class RestaurantsServiceTests
         RestaurantQuery query = new() { PageNumber = pageNumber, PageSize = 2, IsDescending = isDescending };
 
         // Act
-        (List<Restaurant> restaurants, int totalCount) = await _service.GetPaginatedRestaurants(query);
+        (List<Restaurant> restaurants, int totalCount) =
+            await _service.GetPaginatedRestaurants(query, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(expectedNames, restaurants.Select(x => x.Name));
@@ -88,7 +91,7 @@ public class RestaurantsServiceTests
     {
         // Act
         (List<Restaurant> restaurants, int totalCount) =
-            await _service.GetPaginatedRestaurants(new RestaurantQuery { SearchTerm = "  Cant " });
+            await _service.GetPaginatedRestaurants(new RestaurantQuery { SearchTerm = "  Cant " }, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(RestaurantCId, Assert.Single(restaurants).Id);
@@ -100,7 +103,7 @@ public class RestaurantsServiceTests
     {
         // Act
         (List<Restaurant> restaurants, int totalCount) = await _service.GetPaginatedRestaurants(
-            new RestaurantQuery { FilterByCuisineTypeList = [CuisineType.Italian] });
+            new RestaurantQuery { FilterByCuisineTypeList = [CuisineType.Italian] }, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(RestaurantAId, Assert.Single(restaurants).Id);
@@ -114,7 +117,7 @@ public class RestaurantsServiceTests
         Restaurant restaurant = new() { Name = "Athena", Description = "Gyros", Cuisine = CuisineType.Greek };
 
         // Act
-        Restaurant result = await _service.CreateRestaurant(restaurant);
+        Restaurant result = await _service.CreateRestaurant(restaurant, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Same(restaurant, result);
@@ -129,7 +132,8 @@ public class RestaurantsServiceTests
         Restaurant request = new() { Name = "Athena", Description = "Gyros", Cuisine = CuisineType.Greek };
 
         // Act
-        Restaurant result = await _service.UpdateRestaurant(RestaurantAId, request);
+        Restaurant result =
+            await _service.UpdateRestaurant(RestaurantAId, request, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(RestaurantAId, result.Id);
@@ -144,7 +148,7 @@ public class RestaurantsServiceTests
     {
         // Act
         await Assert.ThrowsAsync<RestaurantNotFoundException>(() =>
-            _service.UpdateRestaurant(MissingId, new Restaurant { Name = "Athena" }));
+            _service.UpdateRestaurant(MissingId, new Restaurant { Name = "Athena" }, TestContext.Current.CancellationToken));
 
         // Assert
         VerifySaved(Times.Never());
@@ -154,7 +158,7 @@ public class RestaurantsServiceTests
     public async Task DeleteRestaurant_RemovesRestaurantAndSaves()
     {
         // Act
-        await _service.DeleteRestaurant(RestaurantAId);
+        await _service.DeleteRestaurant(RestaurantAId, TestContext.Current.CancellationToken);
 
         // Assert
         _mockRestaurants.Verify(x => x.Remove(It.Is<Restaurant>(r => r.Id == RestaurantAId)), Times.Once);
@@ -165,7 +169,8 @@ public class RestaurantsServiceTests
     public async Task DeleteRestaurant_NotFound_ThrowsAndDoesNotSave()
     {
         // Act
-        await Assert.ThrowsAsync<RestaurantNotFoundException>(() => _service.DeleteRestaurant(MissingId));
+        await Assert.ThrowsAsync<RestaurantNotFoundException>(() =>
+            _service.DeleteRestaurant(MissingId, TestContext.Current.CancellationToken));
 
         // Assert
         _mockRestaurants.Verify(x => x.Remove(It.IsAny<Restaurant>()), Times.Never);
@@ -174,6 +179,6 @@ public class RestaurantsServiceTests
 
     private void VerifySaved(Times times)
     {
-        _db.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), times);
+        _db.Verify(x => x.SaveChangesAsync(TestContext.Current.CancellationToken), times);
     }
 }

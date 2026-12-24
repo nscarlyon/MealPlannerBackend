@@ -13,23 +13,28 @@ namespace MealPlanner.Api.Controllers;
 public class MealsController(IMealsService mealsService) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<PaginatedMealResponse>> Get([FromQuery] PaginatedMealRequest query)
+    public async Task<ActionResult<PaginatedMealResponse>> Get(
+        [FromQuery] PaginatedMealRequest query,
+        CancellationToken cancellationToken)
     {
-        (List<Meal> meals, int totalCount) = await mealsService.GetPaginatedMeals(query.ToMealQuery());
+        (List<Meal> meals, int totalCount) =
+            await mealsService.GetPaginatedMeals(query.ToMealQuery(), cancellationToken);
         return Ok(MealsMapper.ToPaginatedResponse(meals, query, totalCount));
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<MealResponse>> Get(Guid id)
+    public async Task<ActionResult<MealResponse>> Get(Guid id, CancellationToken cancellationToken)
     {
-        Meal result = await mealsService.GetMealById(id);
+        Meal result = await mealsService.GetMealById(id, cancellationToken);
         return Ok(result.FromEntity());
     }
 
     [HttpPost]
-    public async Task<ActionResult<MealResponse>> Post([FromBody] MealRequest request)
+    public async Task<ActionResult<MealResponse>> Post(
+        [FromBody] MealRequest request,
+        CancellationToken cancellationToken)
     {
-        Meal result = await mealsService.CreateMeal(request.ToEntity());
+        Meal result = await mealsService.CreateMeal(request.ToEntity(), cancellationToken);
         return CreatedAtAction(
             nameof(Get),
             new { id = result.Id },
@@ -37,24 +42,27 @@ public class MealsController(IMealsService mealsService) : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    public async Task<ActionResult<MealResponse>> Put(Guid id, [FromBody] MealRequest request)
+    public async Task<ActionResult<MealResponse>> Put(
+        Guid id,
+        [FromBody] MealRequest request,
+        CancellationToken cancellationToken)
     {
-        Meal result = await mealsService.UpdateMeal(id, request.ToEntity());
+        Meal result = await mealsService.UpdateMeal(id, request.ToEntity(), cancellationToken);
         return Ok(result.FromEntity());
     }
 
     [HttpDelete("{id:guid}")]
-    public async Task<ActionResult<MealResponse>> Delete(Guid id)
+    public async Task<ActionResult<MealResponse>> Delete(Guid id, CancellationToken cancellationToken)
     {
-        await mealsService.DeleteMeal(id);
+        await mealsService.DeleteMeal(id, cancellationToken);
         return NoContent();
     }
 
     // For Testing
     [HttpPost("test")]
-    public async Task<ActionResult> PostTest()
+    public async Task<ActionResult> PostTest(CancellationToken cancellationToken)
     {
-        await mealsService.CreateTestMeals();
+        await mealsService.CreateTestMeals(cancellationToken);
         return NoContent();
     }
 }

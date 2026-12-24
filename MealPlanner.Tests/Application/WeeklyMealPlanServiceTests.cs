@@ -167,7 +167,7 @@ public class WeeklyMealPlanServiceTests
 
     private void VerifySaved(Times times)
     {
-        _db.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), times);
+        _db.Verify(x => x.SaveChangesAsync(TestContext.Current.CancellationToken), times);
     }
 
     #region GetWeeklyMealPlanById
@@ -175,7 +175,7 @@ public class WeeklyMealPlanServiceTests
     [Fact]
     public async Task GetWeeklyMealPlanById_ReturnsPlanWithItems()
     {
-        WeeklyMealPlan result = await _service.GetWeeklyMealPlanById(PlanId);
+        WeeklyMealPlan result = await _service.GetWeeklyMealPlanById(PlanId, TestContext.Current.CancellationToken);
 
         Assert.Equal(PlanId, result.Id);
         Assert.Equal(Monday, result.WeekStartDate);
@@ -186,7 +186,7 @@ public class WeeklyMealPlanServiceTests
     [Fact]
     public async Task GetWeeklyMealPlanById_ReturnsItemFields()
     {
-        WeeklyMealPlan result = await _service.GetWeeklyMealPlanById(PlanId);
+        WeeklyMealPlan result = await _service.GetWeeklyMealPlanById(PlanId, TestContext.Current.CancellationToken);
 
         MealPlanItem item =
             Assert.Single(result.Items, i => i.Id == Guid.Parse("b0000000-0000-0000-0000-000000000001"));
@@ -213,7 +213,8 @@ public class WeeklyMealPlanServiceTests
         };
         _plans.Single(p => p.Id == OtherPlanId).Items = [restaurantItem, preparedMealItem];
 
-        WeeklyMealPlan result = await _service.GetWeeklyMealPlanById(OtherPlanId);
+        WeeklyMealPlan result =
+            await _service.GetWeeklyMealPlanById(OtherPlanId, TestContext.Current.CancellationToken);
 
         AssertRestaurantAndPreparedMealItems(result);
         Assert.Contains(result.Items, i => i.Restaurant?.Name == "Thai Garden");
@@ -223,7 +224,8 @@ public class WeeklyMealPlanServiceTests
     [Fact]
     public async Task GetWeeklyMealPlanById_PlanWithoutItems_ReturnsEmptyItems()
     {
-        WeeklyMealPlan result = await _service.GetWeeklyMealPlanById(OtherPlanId);
+        WeeklyMealPlan result =
+            await _service.GetWeeklyMealPlanById(OtherPlanId, TestContext.Current.CancellationToken);
 
         Assert.Equal(OtherPlanId, result.Id);
         Assert.Empty(result.Items);
@@ -235,7 +237,8 @@ public class WeeklyMealPlanServiceTests
         Guid id = Guid.NewGuid();
 
         WeeklyMealPlanNotFoundException ex =
-            await Assert.ThrowsAsync<WeeklyMealPlanNotFoundException>(() => _service.GetWeeklyMealPlanById(id));
+            await Assert.ThrowsAsync<WeeklyMealPlanNotFoundException>(() =>
+                _service.GetWeeklyMealPlanById(id, TestContext.Current.CancellationToken));
 
         Assert.Contains(id.ToString(), ex.Message);
     }
@@ -247,7 +250,8 @@ public class WeeklyMealPlanServiceTests
     [Fact]
     public async Task GetWeeklyMealPlanByStartDate_ReturnsMatchingPlan()
     {
-        WeeklyMealPlan result = await _service.GetWeeklyMealPlanByStartDate(NextMonday);
+        WeeklyMealPlan result =
+            await _service.GetWeeklyMealPlanByStartDate(NextMonday, TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
         Assert.Equal(OtherPlanId, result.Id);
@@ -257,7 +261,8 @@ public class WeeklyMealPlanServiceTests
     [Fact]
     public async Task GetWeeklyMealPlanByStartDate_IncludesItems()
     {
-        WeeklyMealPlan result = await _service.GetWeeklyMealPlanByStartDate(Monday);
+        WeeklyMealPlan result =
+            await _service.GetWeeklyMealPlanByStartDate(Monday, TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
         Assert.Equivalent(new[] { "Pancakes", "Curry", "Lasagna" }, result.Items.Select(i => i.Meal?.Name), true);
@@ -275,7 +280,7 @@ public class WeeklyMealPlanServiceTests
 
         WeeklyMealPlanNotFoundException ex =
             await Assert.ThrowsAsync<WeeklyMealPlanNotFoundException>(() =>
-                _service.GetWeeklyMealPlanByStartDate(startDate));
+                _service.GetWeeklyMealPlanByStartDate(startDate, TestContext.Current.CancellationToken));
 
         Assert.Contains(startDate.ToString(), ex.Message);
     }
@@ -290,7 +295,7 @@ public class WeeklyMealPlanServiceTests
         DateOnly start = Monday.AddDays(14);
         WeeklyMealPlan request = new() { WeekStartDate = start, WeekEndDate = start.AddDays(6) };
 
-        WeeklyMealPlan result = await _service.CreateWeeklyMealPlan(request);
+        WeeklyMealPlan result = await _service.CreateWeeklyMealPlan(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(start, result.WeekStartDate);
         Assert.Equal(start.AddDays(6), result.WeekEndDate);
@@ -317,7 +322,7 @@ public class WeeklyMealPlanServiceTests
             ]
         };
 
-            await _service.CreateWeeklyMealPlan(request);
+            await _service.CreateWeeklyMealPlan(request, TestContext.Current.CancellationToken);
 
         WeeklyMealPlan added = Assert.Single(_plans, p => p.WeekStartDate == start);
         Assert.Collection(
@@ -345,7 +350,7 @@ public class WeeklyMealPlanServiceTests
             WeekStartDate = Monday.AddDays(14), Items = [RestaurantItem(), PreparedMealItem()]
         };
 
-        WeeklyMealPlan result = await _service.CreateWeeklyMealPlan(request);
+        WeeklyMealPlan result = await _service.CreateWeeklyMealPlan(request, TestContext.Current.CancellationToken);
 
         AssertRestaurantAndPreparedMealItems(result);
         VerifySaved(Times.Once());
@@ -361,7 +366,8 @@ public class WeeklyMealPlanServiceTests
         WeeklyMealPlan request = new() { WeekStartDate = start };
 
         InvalidWeekStartDateException ex =
-            await Assert.ThrowsAsync<InvalidWeekStartDateException>(() => _service.CreateWeeklyMealPlan(request));
+            await Assert.ThrowsAsync<InvalidWeekStartDateException>(() =>
+                _service.CreateWeeklyMealPlan(request, TestContext.Current.CancellationToken));
 
         Assert.Contains(start.ToString(), ex.Message);
         _mockPlans.Verify(x => x.Add(It.IsAny<WeeklyMealPlan>()), Times.Never);
@@ -375,7 +381,7 @@ public class WeeklyMealPlanServiceTests
 
         WeeklyMealPlanAlreadyExistsException ex =
             await Assert.ThrowsAsync<WeeklyMealPlanAlreadyExistsException>(() =>
-                _service.CreateWeeklyMealPlan(request));
+                _service.CreateWeeklyMealPlan(request, TestContext.Current.CancellationToken));
 
         Assert.Contains(Monday.ToString(), ex.Message);
         Assert.Equal(2, _plans.Count);
@@ -406,7 +412,8 @@ public class WeeklyMealPlanServiceTests
             ]
         };
 
-        WeeklyMealPlan result = await _service.UpdateWeeklyMealPlan(PlanId, request);
+        WeeklyMealPlan result =
+            await _service.UpdateWeeklyMealPlan(PlanId, request, TestContext.Current.CancellationToken);
 
         Assert.NotNull(removed);
         Assert.Equal(originalItems, removed);
@@ -439,7 +446,8 @@ public class WeeklyMealPlanServiceTests
             WeekStartDate = Monday, Items = [RestaurantItem(), PreparedMealItem()]
         };
 
-        WeeklyMealPlan result = await _service.UpdateWeeklyMealPlan(PlanId, request);
+        WeeklyMealPlan result =
+            await _service.UpdateWeeklyMealPlan(PlanId, request, TestContext.Current.CancellationToken);
 
         AssertRestaurantAndPreparedMealItems(result);
         VerifySaved(Times.Once());
@@ -452,7 +460,8 @@ public class WeeklyMealPlanServiceTests
         DateOnly newStart = Monday.AddDays(28);
         WeeklyMealPlan request = new() { WeekStartDate = newStart };
 
-        WeeklyMealPlan result = await _service.UpdateWeeklyMealPlan(PlanId, request);
+        WeeklyMealPlan result =
+            await _service.UpdateWeeklyMealPlan(PlanId, request, TestContext.Current.CancellationToken);
 
         WeeklyMealPlan plan = _plans.Single(p => p.Id == PlanId);
         Assert.Equal(newStart, plan.WeekStartDate);
@@ -467,7 +476,8 @@ public class WeeklyMealPlanServiceTests
         SimulateMealIncludeOnSave();
         WeeklyMealPlan request = new() { WeekStartDate = Monday };
 
-        WeeklyMealPlan result = await _service.UpdateWeeklyMealPlan(PlanId, request);
+        WeeklyMealPlan result =
+            await _service.UpdateWeeklyMealPlan(PlanId, request, TestContext.Current.CancellationToken);
 
         Assert.Empty(_plans.Single(p => p.Id == PlanId).Items);
         Assert.Empty(result.Items);
@@ -484,7 +494,7 @@ public class WeeklyMealPlanServiceTests
             Items = [new MealPlanItem { Date = Monday, SortOrder = 0, MealId = CurryId, Type = MealPlanItemType.Meal }]
         };
 
-        await _service.UpdateWeeklyMealPlan(PlanId, request);
+        await _service.UpdateWeeklyMealPlan(PlanId, request, TestContext.Current.CancellationToken);
 
         WeeklyMealPlan other = _plans.Single(p => p.Id == OtherPlanId);
         Assert.Equal(NextMonday, other.WeekStartDate);
@@ -499,7 +509,7 @@ public class WeeklyMealPlanServiceTests
 
         WeeklyMealPlanNotFoundException ex =
             await Assert.ThrowsAsync<WeeklyMealPlanNotFoundException>(() =>
-                _service.UpdateWeeklyMealPlan(id, request));
+                _service.UpdateWeeklyMealPlan(id, request, TestContext.Current.CancellationToken));
 
         Assert.Contains(id.ToString(), ex.Message);
         _mockItems.Verify(x => x.RemoveRange(It.IsAny<IEnumerable<MealPlanItem>>()), Times.Never);
@@ -558,7 +568,8 @@ public class WeeklyMealPlanServiceTests
             Items = [ItemWithSources(type, hasMeal, hasRestaurant, hasPreparedMeal)]
         };
 
-        await Assert.ThrowsAsync<InvalidMealPlanItemException>(() => _service.CreateWeeklyMealPlan(request));
+        await Assert.ThrowsAsync<InvalidMealPlanItemException>(() =>
+            _service.CreateWeeklyMealPlan(request, TestContext.Current.CancellationToken));
 
         _mockPlans.Verify(x => x.Add(It.IsAny<WeeklyMealPlan>()), Times.Never);
         VerifySaved(Times.Never());
@@ -578,7 +589,8 @@ public class WeeklyMealPlanServiceTests
             Items = [ItemWithSources(type, hasMeal, hasRestaurant, hasPreparedMeal)]
         };
 
-        await Assert.ThrowsAsync<InvalidMealPlanItemException>(() => _service.UpdateWeeklyMealPlan(PlanId, request));
+        await Assert.ThrowsAsync<InvalidMealPlanItemException>(() =>
+            _service.UpdateWeeklyMealPlan(PlanId, request, TestContext.Current.CancellationToken));
 
         Assert.Equal(3, _plans.Single(p => p.Id == PlanId).Items.Count);
         VerifySaved(Times.Never());
@@ -600,7 +612,7 @@ public class WeeklyMealPlanServiceTests
             Items = [ItemWithSources(type, hasMeal, hasRestaurant, hasPreparedMeal)]
         };
 
-        WeeklyMealPlan result = await _service.CreateWeeklyMealPlan(request);
+        WeeklyMealPlan result = await _service.CreateWeeklyMealPlan(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(type, Assert.Single(result.Items).Type);
         VerifySaved(Times.Once());
@@ -615,7 +627,7 @@ public class WeeklyMealPlanServiceTests
     {
         WeeklyMealPlan plan = _plans.Single(p => p.Id == PlanId);
 
-        await _service.DeleteWeeklyMealPlan(PlanId);
+        await _service.DeleteWeeklyMealPlan(PlanId, TestContext.Current.CancellationToken);
 
         _mockPlans.Verify(x => x.Remove(plan), Times.Once);
         Assert.DoesNotContain(plan, _plans);
@@ -629,7 +641,8 @@ public class WeeklyMealPlanServiceTests
         Guid id = Guid.NewGuid();
 
         WeeklyMealPlanNotFoundException ex =
-            await Assert.ThrowsAsync<WeeklyMealPlanNotFoundException>(() => _service.DeleteWeeklyMealPlan(id));
+            await Assert.ThrowsAsync<WeeklyMealPlanNotFoundException>(() =>
+                _service.DeleteWeeklyMealPlan(id, TestContext.Current.CancellationToken));
 
         Assert.Contains(id.ToString(), ex.Message);
         _mockPlans.Verify(x => x.Remove(It.IsAny<WeeklyMealPlan>()), Times.Never);

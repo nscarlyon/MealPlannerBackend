@@ -33,8 +33,9 @@ public class VendorsServiceTests
         ];
 
         _mockVendors = vendors.BuildMockDbSet();
-        _mockVendors.Setup(x => x.FindAsync(It.IsAny<object[]>()))
-            .Returns<object[]>(ids => ValueTask.FromResult(vendors.FirstOrDefault(v => v.Id == (Guid)ids[0])));
+        _mockVendors.Setup(x => x.FindAsync(It.IsAny<object[]>(), It.IsAny<CancellationToken>()))
+            .Returns<object[], CancellationToken>((ids, _) =>
+                ValueTask.FromResult(vendors.FirstOrDefault(v => v.Id == (Guid)ids[0])));
 
         _db = new Mock<MealPlannerDbContext>(new DbContextOptions<MealPlannerDbContext>());
         _db.Setup(x => x.Vendors).Returns(_mockVendors.Object);
@@ -45,7 +46,7 @@ public class VendorsServiceTests
     public async Task GetVendorById_ReturnsVendor()
     {
         // Act
-        Vendor result = await _service.GetVendorById(VendorAId);
+        Vendor result = await _service.GetVendorById(VendorAId, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(VendorAId, result.Id);
@@ -57,7 +58,8 @@ public class VendorsServiceTests
     {
         // Act
         VendorNotFoundException ex =
-            await Assert.ThrowsAsync<VendorNotFoundException>(() => _service.GetVendorById(MissingId));
+            await Assert.ThrowsAsync<VendorNotFoundException>(() =>
+                _service.GetVendorById(MissingId, TestContext.Current.CancellationToken));
 
         // Assert
         Assert.Contains(MissingId.ToString(), ex.Message);
@@ -73,7 +75,8 @@ public class VendorsServiceTests
         VendorQuery query = new() { PageNumber = pageNumber, PageSize = 2, IsDescending = isDescending };
 
         // Act
-        (List<Vendor> vendors, int totalCount) = await _service.GetPaginatedVendors(query);
+        (List<Vendor> vendors, int totalCount) =
+            await _service.GetPaginatedVendors(query, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(expectedNames, vendors.Select(x => x.Name));
@@ -85,7 +88,7 @@ public class VendorsServiceTests
     {
         // Act
         (List<Vendor> vendors, int totalCount) =
-            await _service.GetPaginatedVendors(new VendorQuery { SearchTerm = "  Chef " });
+            await _service.GetPaginatedVendors(new VendorQuery { SearchTerm = "  Chef " }, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(VendorCId, Assert.Single(vendors).Id);
@@ -99,7 +102,7 @@ public class VendorsServiceTests
         Vendor vendor = new() { Name = "Daily Harvest" };
 
         // Act
-        Vendor result = await _service.CreateVendor(vendor);
+        Vendor result = await _service.CreateVendor(vendor, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Same(vendor, result);
@@ -111,7 +114,8 @@ public class VendorsServiceTests
     public async Task UpdateVendor_UpdatesNameAndSaves()
     {
         // Act
-        Vendor result = await _service.UpdateVendor(VendorAId, new Vendor { Name = "Daily Harvest" });
+        Vendor result =
+            await _service.UpdateVendor(VendorAId, new Vendor { Name = "Daily Harvest" }, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(VendorAId, result.Id);
@@ -124,7 +128,7 @@ public class VendorsServiceTests
     {
         // Act
         await Assert.ThrowsAsync<VendorNotFoundException>(() =>
-            _service.UpdateVendor(MissingId, new Vendor { Name = "Daily Harvest" }));
+            _service.UpdateVendor(MissingId, new Vendor { Name = "Daily Harvest" }, TestContext.Current.CancellationToken));
 
         // Assert
         VerifySaved(Times.Never());
@@ -134,7 +138,7 @@ public class VendorsServiceTests
     public async Task DeleteVendor_RemovesVendorAndSaves()
     {
         // Act
-        await _service.DeleteVendor(VendorAId);
+        await _service.DeleteVendor(VendorAId, TestContext.Current.CancellationToken);
 
         // Assert
         _mockVendors.Verify(x => x.Remove(It.Is<Vendor>(v => v.Id == VendorAId)), Times.Once);
@@ -145,7 +149,8 @@ public class VendorsServiceTests
     public async Task DeleteVendor_NotFound_ThrowsAndDoesNotSave()
     {
         // Act
-        await Assert.ThrowsAsync<VendorNotFoundException>(() => _service.DeleteVendor(MissingId));
+        await Assert.ThrowsAsync<VendorNotFoundException>(() =>
+            _service.DeleteVendor(MissingId, TestContext.Current.CancellationToken));
 
         // Assert
         _mockVendors.Verify(x => x.Remove(It.IsAny<Vendor>()), Times.Never);
@@ -154,6 +159,6 @@ public class VendorsServiceTests
 
     private void VerifySaved(Times times)
     {
-        _db.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), times);
+        _db.Verify(x => x.SaveChangesAsync(TestContext.Current.CancellationToken), times);
     }
 }

@@ -39,11 +39,12 @@ public class VendorsControllerTests
                 q.PageNumber == 2
                 && q.PageSize == 20
                 && q.SearchTerm == "Fresh"
-                && !q.IsDescending)))
+                && !q.IsDescending), TestContext.Current.CancellationToken))
             .ReturnsAsync(([BuildVendor()], 21));
 
         // Act
-        ActionResult<PaginatedVendorResponse> result = await _controller.Get(query);
+        ActionResult<PaginatedVendorResponse> result =
+            await _controller.Get(query, TestContext.Current.CancellationToken);
 
         // Assert
         OkObjectResult okResult = Assert.IsType<OkObjectResult>(result.Result);
@@ -61,10 +62,12 @@ public class VendorsControllerTests
     public async Task GetById_ReturnsMappedVendorResponse()
     {
         // Arrange
-        _vendorService.Setup(x => x.GetVendorById(VendorId)).ReturnsAsync(BuildVendor());
+        _vendorService
+            .Setup(x => x.GetVendorById(VendorId, TestContext.Current.CancellationToken))
+            .ReturnsAsync(BuildVendor());
 
         // Act
-        ActionResult<VendorResponse> result = await _controller.Get(VendorId);
+        ActionResult<VendorResponse> result = await _controller.Get(VendorId, TestContext.Current.CancellationToken);
 
         // Assert
         OkObjectResult okResult = Assert.IsType<OkObjectResult>(result.Result);
@@ -77,11 +80,13 @@ public class VendorsControllerTests
         // Arrange
         VendorRequest request = new() { Name = "Fresh Kitchen" };
         _vendorService
-            .Setup(x => x.CreateVendor(It.Is<Vendor>(v => v.Name == "Fresh Kitchen")))
+            .Setup(x => x.CreateVendor(
+                It.Is<Vendor>(v => v.Name == "Fresh Kitchen"),
+                TestContext.Current.CancellationToken))
             .ReturnsAsync(BuildVendor());
 
         // Act
-        ActionResult<VendorResponse> result = await _controller.Post(request);
+        ActionResult<VendorResponse> result = await _controller.Post(request, TestContext.Current.CancellationToken);
 
         // Assert
         CreatedAtActionResult createdResult = Assert.IsType<CreatedAtActionResult>(result.Result);
@@ -96,11 +101,15 @@ public class VendorsControllerTests
         // Arrange
         VendorRequest request = new() { Name = "Fresh Kitchen" };
         _vendorService
-            .Setup(x => x.UpdateVendor(VendorId, It.Is<Vendor>(v => v.Name == "Fresh Kitchen")))
+            .Setup(x => x.UpdateVendor(
+                VendorId,
+                It.Is<Vendor>(v => v.Name == "Fresh Kitchen"),
+                TestContext.Current.CancellationToken))
             .ReturnsAsync(BuildVendor());
 
         // Act
-        ActionResult<VendorResponse> result = await _controller.Put(VendorId, request);
+        ActionResult<VendorResponse> result =
+            await _controller.Put(VendorId, request, TestContext.Current.CancellationToken);
 
         // Assert
         OkObjectResult okResult = Assert.IsType<OkObjectResult>(result.Result);
@@ -111,11 +120,11 @@ public class VendorsControllerTests
     public async Task Delete_CallsServiceAndReturnsNoContent()
     {
         // Act
-        ActionResult result = await _controller.Delete(VendorId);
+        ActionResult result = await _controller.Delete(VendorId, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.IsType<NoContentResult>(result);
-        _vendorService.Verify(x => x.DeleteVendor(VendorId), Times.Once);
+        _vendorService.Verify(x => x.DeleteVendor(VendorId, TestContext.Current.CancellationToken), Times.Once);
     }
 
     private static Vendor BuildVendor()

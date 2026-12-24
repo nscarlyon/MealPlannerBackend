@@ -69,8 +69,9 @@ public class MealsServiceTests
         List<Ingredient> ingredients)
     {
         Mock<DbSet<Meal>> mockMeals = meals.BuildMockDbSet();
-        mockMeals.Setup(x => x.FindAsync(It.IsAny<object[]>()))
-            .Returns<object[]>(ids => ValueTask.FromResult(meals.FirstOrDefault(m => m.Id == (Guid)ids[0])));
+        mockMeals.Setup(x => x.FindAsync(It.IsAny<object[]>(), It.IsAny<CancellationToken>()))
+            .Returns<object[], CancellationToken>((ids, _) =>
+                ValueTask.FromResult(meals.FirstOrDefault(m => m.Id == (Guid)ids[0])));
         mockMeals.Setup(x => x.Add(It.IsAny<Meal>()))
             .Callback<Meal>(meals.Add);
 
@@ -92,7 +93,7 @@ public class MealsServiceTests
 
     private void VerifySaved(Times times)
     {
-        _db.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), times);
+        _db.Verify(x => x.SaveChangesAsync(TestContext.Current.CancellationToken), times);
     }
 
     #region CreateTestMeals
@@ -104,7 +105,7 @@ public class MealsServiceTests
         _mockMeals.Setup(x => x.AddRange(It.IsAny<IEnumerable<Meal>>()))
             .Callback<IEnumerable<Meal>>(m => added = m.ToList());
 
-        await _service.CreateTestMeals();
+        await _service.CreateTestMeals(TestContext.Current.CancellationToken);
 
         Assert.NotNull(added);
         Assert.Equal(100, added.Count);
@@ -133,7 +134,7 @@ public class MealsServiceTests
     [Fact]
     public async Task GetMealById()
     {
-        Meal result = await _service.GetMealById(MealBId);
+        Meal result = await _service.GetMealById(MealBId, TestContext.Current.CancellationToken);
 
         Assert.Equal(MealBId, result.Id);
         Assert.Equal("B", result.Name);
@@ -143,7 +144,7 @@ public class MealsServiceTests
     [Fact]
     public async Task GetMealById_MapsAllFieldsAndIngredients()
     {
-        Meal result = await _service.GetMealById(MealAId);
+        Meal result = await _service.GetMealById(MealAId, TestContext.Current.CancellationToken);
 
         Assert.Equal(MealAId, result.Id);
         Assert.Equal("A", result.Name);
@@ -164,7 +165,8 @@ public class MealsServiceTests
     {
         Guid id = Guid.NewGuid();
 
-        MealNotFoundException ex = await Assert.ThrowsAsync<MealNotFoundException>(() => _service.GetMealById(id));
+        MealNotFoundException ex = await Assert.ThrowsAsync<MealNotFoundException>(() =>
+            _service.GetMealById(id, TestContext.Current.CancellationToken));
 
         Assert.Contains(id.ToString(), ex.Message);
     }
@@ -187,7 +189,7 @@ public class MealsServiceTests
             Cuisine = CuisineType.Italian
         };
 
-        Meal result = await _service.CreateMeal(meal);
+        Meal result = await _service.CreateMeal(meal, TestContext.Current.CancellationToken);
 
         Assert.Equal(id, result.Id);
         Assert.Equal("Lasagna", result.Name);
@@ -222,7 +224,7 @@ public class MealsServiceTests
             ]
         };
 
-        Meal result = await _service.CreateMeal(meal);
+        Meal result = await _service.CreateMeal(meal, TestContext.Current.CancellationToken);
 
         MealIngredientEntity ingredient = Assert.Single(result.Ingredients);
         Assert.Equal(SaltId, ingredient.Ingredient.Id);
@@ -252,7 +254,7 @@ public class MealsServiceTests
             ]
         };
 
-        Meal result = await _service.CreateMeal(meal);
+        Meal result = await _service.CreateMeal(meal, TestContext.Current.CancellationToken);
 
         Ingredient created = Assert.Single(_ingredients, i => i.Name == "Flour");
         _mockIngredients.Verify(x => x.Add(It.Is<Ingredient>(i => i.Name == "Flour")), Times.Once);
@@ -291,7 +293,7 @@ public class MealsServiceTests
             ]
         };
 
-        await _service.CreateMeal(meal);
+        await _service.CreateMeal(meal, TestContext.Current.CancellationToken);
 
         _mockIngredients.Verify(x => x.Add(It.IsAny<Ingredient>()), Times.Once);
         Meal addedMeal = Assert.Single(_meals, m => m.Id == mealId);
@@ -323,7 +325,7 @@ public class MealsServiceTests
             ]
         };
 
-        Meal result = await _service.CreateMeal(meal);
+        Meal result = await _service.CreateMeal(meal, TestContext.Current.CancellationToken);
 
         _mockIngredients.Verify(x => x.Add(It.Is<Ingredient>(i => i.Name == "Carrot")), Times.Once);
         _mockIngredients.Verify(x => x.Add(It.Is<Ingredient>(i => i.Name == "Salt")), Times.Never);
@@ -346,7 +348,7 @@ public class MealsServiceTests
             Cuisine = CuisineType.Mexican
         };
 
-        Meal result = await _service.UpdateMeal(MealBId, updateData);
+        Meal result = await _service.UpdateMeal(MealBId, updateData, TestContext.Current.CancellationToken);
 
         Meal meal = _meals.Single(m => m.Id == MealBId);
         Assert.Equal("B updated", meal.Name);
@@ -387,7 +389,7 @@ public class MealsServiceTests
             ]
         };
 
-        Meal result = await _service.UpdateMeal(MealBId, updateData);
+        Meal result = await _service.UpdateMeal(MealBId, updateData, TestContext.Current.CancellationToken);
 
         _mockIngredients.Verify(x => x.Add(It.Is<Ingredient>(i => i.Name == "Pepper")), Times.Once);
         _mockIngredients.Verify(x => x.Add(It.Is<Ingredient>(i => i.Name == "Salt")), Times.Never);
@@ -404,7 +406,8 @@ public class MealsServiceTests
         Meal updateData = new() { Name = "Nope" };
 
         MealNotFoundException ex =
-            await Assert.ThrowsAsync<MealNotFoundException>(() => _service.UpdateMeal(id, updateData));
+            await Assert.ThrowsAsync<MealNotFoundException>(() =>
+                _service.UpdateMeal(id, updateData, TestContext.Current.CancellationToken));
 
         Assert.Contains(id.ToString(), ex.Message);
         VerifySaved(Times.Never());
@@ -417,7 +420,7 @@ public class MealsServiceTests
     [Fact]
     public async Task DeleteMeal_SoftDeletesSavesAndReturnsMeal()
     {
-        Meal result = await _service.DeleteMeal(MealBId);
+        Meal result = await _service.DeleteMeal(MealBId, TestContext.Current.CancellationToken);
 
         Assert.True(_meals.Single(m => m.Id == MealBId).IsDeleted);
         Assert.Equal(MealBId, result.Id);
@@ -431,7 +434,8 @@ public class MealsServiceTests
     {
         Guid id = Guid.NewGuid();
 
-        MealNotFoundException ex = await Assert.ThrowsAsync<MealNotFoundException>(() => _service.DeleteMeal(id));
+        MealNotFoundException ex = await Assert.ThrowsAsync<MealNotFoundException>(() =>
+            _service.DeleteMeal(id, TestContext.Current.CancellationToken));
 
         Assert.Contains(id.ToString(), ex.Message);
         VerifySaved(Times.Never());
@@ -494,7 +498,8 @@ public class MealsServiceTests
         MealsService service = BuildService(PaginationMeals());
         MealQuery query = new() { PageNumber = 1, PageSize = 10, SearchTerm = null, IsDescending = false };
 
-        (List<Meal> meals, int totalCount) = await service.GetPaginatedMeals(query);
+        (List<Meal> meals, int totalCount) =
+            await service.GetPaginatedMeals(query, TestContext.Current.CancellationToken);
 
         Assert.Equal(5, meals.Count);
         Assert.Equal(5, totalCount);
@@ -506,7 +511,8 @@ public class MealsServiceTests
         MealsService service = BuildService([]);
         MealQuery query = new() { PageNumber = 1, PageSize = 10, SearchTerm = null, IsDescending = false };
 
-        (List<Meal> meals, int totalCount) = await service.GetPaginatedMeals(query);
+        (List<Meal> meals, int totalCount) =
+            await service.GetPaginatedMeals(query, TestContext.Current.CancellationToken);
 
         Assert.Empty(meals);
         Assert.Equal(0, totalCount);
@@ -518,7 +524,8 @@ public class MealsServiceTests
         MealsService service = BuildService(PaginationMeals());
         MealQuery query = new() { SearchTerm = "  P  ", IsDescending = false };
 
-        (List<Meal> meals, int totalCount) = await service.GetPaginatedMeals(query);
+        (List<Meal> meals, int totalCount) =
+            await service.GetPaginatedMeals(query, TestContext.Current.CancellationToken);
 
         Assert.Equal(["Pancakes", "Pasta", "Pizza"], meals.Select(m => m.Name).Order());
         Assert.Equal(3, totalCount);
@@ -533,7 +540,8 @@ public class MealsServiceTests
         MealsService service = BuildService(PaginationMeals());
         MealQuery query = new() { SearchTerm = searchTerm, IsDescending = false };
 
-        (List<Meal> meals, int totalCount) = await service.GetPaginatedMeals(query);
+        (List<Meal> meals, int totalCount) =
+            await service.GetPaginatedMeals(query, TestContext.Current.CancellationToken);
 
         Assert.Equal(5, totalCount);
     }
@@ -544,7 +552,8 @@ public class MealsServiceTests
         MealsService service = BuildService(PaginationMeals());
         MealQuery query = new() { SearchTerm = "xyz", IsDescending = false };
 
-        (List<Meal> meals, int totalCount) = await service.GetPaginatedMeals(query);
+        (List<Meal> meals, int totalCount) =
+            await service.GetPaginatedMeals(query, TestContext.Current.CancellationToken);
 
         Assert.Empty(meals);
         Assert.Equal(0, totalCount);
@@ -560,7 +569,8 @@ public class MealsServiceTests
             IsDescending = false
         };
 
-        (List<Meal> meals, int totalCount) = await service.GetPaginatedMeals(query);
+        (List<Meal> meals, int totalCount) =
+            await service.GetPaginatedMeals(query, TestContext.Current.CancellationToken);
 
         Assert.Equal(["Pancakes", "Ramen", "Tacos"], meals.Select(m => m.Name).Order());
         Assert.Equal(3, totalCount);
@@ -576,7 +586,8 @@ public class MealsServiceTests
             IsDescending = false
         };
 
-        (List<Meal> meals, int totalCount) = await service.GetPaginatedMeals(query);
+        (List<Meal> meals, int totalCount) =
+            await service.GetPaginatedMeals(query, TestContext.Current.CancellationToken);
 
         Assert.Equal(["Pasta", "Pizza"], meals.Select(m => m.Name).Order());
         Assert.Equal(2, totalCount);
@@ -594,7 +605,8 @@ public class MealsServiceTests
             IsDescending = false
         };
 
-        (List<Meal> meals, int totalCount) = await service.GetPaginatedMeals(query);
+        (List<Meal> meals, int totalCount) =
+            await service.GetPaginatedMeals(query, TestContext.Current.CancellationToken);
 
         // "a" matches Pasta, Tacos, Pancakes, Pizza, Ramen; Dinner/Lunch drops Pancakes; Italian/Japanese drops Tacos.
         Assert.Equal(["Pasta", "Pizza", "Ramen"], meals.Select(m => m.Name).Order());
@@ -613,9 +625,9 @@ public class MealsServiceTests
         MealQuery query3 = new() { PageNumber = 3, PageSize = 10, IsDescending = false };
         MealQuery query4 = new() { PageNumber = 4, PageSize = 10, IsDescending = false };
 
-        (List<Meal> page2, int total2) = await service.GetPaginatedMeals(query2);
-        (List<Meal> page3, int total3) = await service.GetPaginatedMeals(query3);
-        (List<Meal> page4, int total4) = await service.GetPaginatedMeals(query4);
+        (List<Meal> page2, int total2) = await service.GetPaginatedMeals(query2, TestContext.Current.CancellationToken);
+        (List<Meal> page3, int total3) = await service.GetPaginatedMeals(query3, TestContext.Current.CancellationToken);
+        (List<Meal> page4, int total4) = await service.GetPaginatedMeals(query4, TestContext.Current.CancellationToken);
 
         Assert.Equal(10, page2.Count);
         Assert.Equal(5, page3.Count);
@@ -625,7 +637,7 @@ public class MealsServiceTests
         Assert.Equal(25, total4);
 
         MealQuery query1 = new() { PageNumber = 1, PageSize = 10, IsDescending = false };
-        (List<Meal> page1, _) = await service.GetPaginatedMeals(query1);
+        (List<Meal> page1, _) = await service.GetPaginatedMeals(query1, TestContext.Current.CancellationToken);
         List<Guid> allIds = page1.Concat(page2).Concat(page3).Select(m => m.Id).ToList();
         Assert.Equal(25, allIds.Distinct().Count());
     }
@@ -636,7 +648,7 @@ public class MealsServiceTests
         MealsService service = BuildService(PaginationMeals());
         MealQuery query = new() { IsDescending = true };
 
-        (List<Meal> meals, _) = await service.GetPaginatedMeals(query);
+        (List<Meal> meals, _) = await service.GetPaginatedMeals(query, TestContext.Current.CancellationToken);
 
         Assert.Equal(["Tacos", "Ramen", "Pizza", "Pasta", "Pancakes"], meals.Select(m => m.Name));
     }
@@ -647,7 +659,7 @@ public class MealsServiceTests
         MealsService service = BuildService(PaginationMeals());
         MealQuery query = new() { IsDescending = false };
 
-        (List<Meal> meals, _) = await service.GetPaginatedMeals(query);
+        (List<Meal> meals, _) = await service.GetPaginatedMeals(query, TestContext.Current.CancellationToken);
 
         Assert.Equal(["Pancakes", "Pasta", "Pizza", "Ramen", "Tacos"], meals.Select(m => m.Name));
     }

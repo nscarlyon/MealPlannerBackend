@@ -8,32 +8,32 @@ namespace MealPlanner.Application.Meals;
 
 public class MealsService(MealPlannerDbContext context) : IMealsService
 {
-    public async Task<Meal> GetMealById(Guid id)
+    public async Task<Meal> GetMealById(Guid id, CancellationToken cancellationToken)
     {
         Meal? meal = await context.Meals
             .Include(m => m.Ingredients)
             .ThenInclude(mi => mi.Ingredient)
-            .FirstOrDefaultAsync(m => m.Id == id);
+            .FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
 
         return meal ?? throw new MealNotFoundException(id);
     }
 
-    public async Task<Meal> CreateMeal(Meal meal)
+    public async Task<Meal> CreateMeal(Meal meal, CancellationToken cancellationToken)
     {
         List<MealIngredient> requestedIngredients = [.. meal.Ingredients];
         meal.Ingredients.Clear();
 
-        await AddIngredientsToMeal(requestedIngredients, meal);
+        await AddIngredientsToMeal(requestedIngredients, meal, cancellationToken);
 
         context.Meals.Add(meal);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(cancellationToken);
 
         return meal;
     }
 
-    public async Task<Meal> UpdateMeal(Guid id, Meal request)
+    public async Task<Meal> UpdateMeal(Guid id, Meal request, CancellationToken cancellationToken)
     {
-        Meal? meal = await context.Meals.FindAsync(id);
+        Meal? meal = await context.Meals.FindAsync([id], cancellationToken);
         if (meal == null)
         {
             throw new MealNotFoundException(id);
@@ -46,13 +46,15 @@ public class MealsService(MealPlannerDbContext context) : IMealsService
         meal.Type = request.Type;
         meal.Ingredients.Clear();
 
-        await AddIngredientsToMeal(request.Ingredients, meal);
-        await context.SaveChangesAsync();
+        await AddIngredientsToMeal(request.Ingredients, meal, cancellationToken);
+        await context.SaveChangesAsync(cancellationToken);
 
         return meal;
     }
 
-    public async Task<(List<Meal> Meals, int TotalCount)> GetPaginatedMeals(MealQuery query)
+    public async Task<(List<Meal> Meals, int TotalCount)> GetPaginatedMeals(
+        MealQuery query,
+        CancellationToken cancellationToken)
     {
         IQueryable<Meal> meals = context.Meals.AsNoTracking();
 
@@ -76,30 +78,30 @@ public class MealsService(MealPlannerDbContext context) : IMealsService
             ? meals.OrderByDescending(x => x.Name)
             : meals.OrderBy(x => x.Name);
 
-        int totalCount = await meals.CountAsync();
+        int totalCount = await meals.CountAsync(cancellationToken);
         List<Meal> page = await meals
             .Skip((query.PageNumber - 1) * query.PageSize)
             .Take(query.PageSize)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         return (page, totalCount);
     }
 
-    public async Task<Meal> DeleteMeal(Guid id)
+    public async Task<Meal> DeleteMeal(Guid id, CancellationToken cancellationToken)
     {
-        Meal? meal = await context.Meals.FindAsync(id);
+        Meal? meal = await context.Meals.FindAsync([id], cancellationToken);
         if (meal == null)
         {
             throw new MealNotFoundException(id);
         }
 
         meal.IsDeleted = true;
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(cancellationToken);
 
         return meal;
     }
 
-    public async Task CreateTestMeals()
+    public async Task CreateTestMeals(CancellationToken cancellationToken)
     {
         (string prefix, MealType Type)[] categories =
         [
@@ -126,10 +128,13 @@ public class MealsService(MealPlannerDbContext context) : IMealsService
 
 
         context.Meals.AddRange(meals);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(cancellationToken);
     }
 
-    private async Task AddIngredientsToMeal(List<MealIngredient> requestedIngredients, Meal meal)
+    private async Task AddIngredientsToMeal(
+        List<MealIngredient> requestedIngredients,
+        Meal meal,
+        CancellationToken cancellationToken)
     {
         if (requestedIngredients.Count > 0)
         {
@@ -140,7 +145,7 @@ public class MealsService(MealPlannerDbContext context) : IMealsService
 
             Dictionary<string, Ingredient> existingIngredients = await context.Ingredients
                 .Where(x => requestedIngredientNames.Contains(x.Name))
-                .ToDictionaryAsync(x => x.Name);
+                .ToDictionaryAsync(x => x.Name, cancellationToken);
 
             foreach (MealIngredient requestedIngredient in requestedIngredients)
             {

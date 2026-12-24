@@ -13,24 +13,28 @@ namespace MealPlanner.Api.Controllers;
 public class RestaurantsController(IRestaurantsService restaurantsService) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<PaginatedRestaurantResponse>> Get([FromQuery] PaginatedRestaurantRequest query)
+    public async Task<ActionResult<PaginatedRestaurantResponse>> Get(
+        [FromQuery] PaginatedRestaurantRequest query,
+        CancellationToken cancellationToken)
     {
         (List<Restaurant> restaurants, int totalCount) =
-            await restaurantsService.GetPaginatedRestaurants(query.ToRestaurantQuery());
+            await restaurantsService.GetPaginatedRestaurants(query.ToRestaurantQuery(), cancellationToken);
         return Ok(RestaurantsMapper.ToPaginatedResponse(restaurants, query, totalCount));
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<RestaurantResponse>> Get(Guid id)
+    public async Task<ActionResult<RestaurantResponse>> Get(Guid id, CancellationToken cancellationToken)
     {
-        Restaurant result = await restaurantsService.GetRestaurantById(id);
+        Restaurant result = await restaurantsService.GetRestaurantById(id, cancellationToken);
         return Ok(result.FromEntity());
     }
 
     [HttpPost]
-    public async Task<ActionResult<RestaurantResponse>> Post([FromBody] RestaurantRequest request)
+    public async Task<ActionResult<RestaurantResponse>> Post(
+        [FromBody] RestaurantRequest request,
+        CancellationToken cancellationToken)
     {
-        Restaurant result = await restaurantsService.CreateRestaurant(request.ToEntity());
+        Restaurant result = await restaurantsService.CreateRestaurant(request.ToEntity(), cancellationToken);
         return CreatedAtAction(
             nameof(Get),
             new { id = result.Id },
@@ -38,16 +42,19 @@ public class RestaurantsController(IRestaurantsService restaurantsService) : Con
     }
 
     [HttpPut("{id:guid}")]
-    public async Task<ActionResult<RestaurantResponse>> Put(Guid id, [FromBody] RestaurantRequest request)
+    public async Task<ActionResult<RestaurantResponse>> Put(
+        Guid id,
+        [FromBody] RestaurantRequest request,
+        CancellationToken cancellationToken)
     {
-        Restaurant result = await restaurantsService.UpdateRestaurant(id, request.ToEntity());
+        Restaurant result = await restaurantsService.UpdateRestaurant(id, request.ToEntity(), cancellationToken);
         return Ok(result.FromEntity());
     }
 
     [HttpDelete("{id:guid}")]
-    public async Task<ActionResult> Delete(Guid id)
+    public async Task<ActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
-        await restaurantsService.DeleteRestaurant(id);
+        await restaurantsService.DeleteRestaurant(id, cancellationToken);
         return NoContent();
     }
 }
