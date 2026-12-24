@@ -141,7 +141,12 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
                 MealPlanItemType.Meal => item.MealId is not null,
                 MealPlanItemType.Restaurant => item.RestaurantId is not null,
                 MealPlanItemType.PreparedMeal => item.PreparedMealId is not null,
-                _ => true
+
+                MealPlanItemType.Leftovers or
+                MealPlanItemType.Freezer or
+                MealPlanItemType.Custom => true,
+
+                _ => false
             };
 
             if (!sourceMatchesType)
