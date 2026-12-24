@@ -14,6 +14,10 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
             .AsNoTracking()
             .Include(x => x.Items)
             .ThenInclude(x => x.Meal)
+            .Include(x => x.Items)
+            .ThenInclude(x => x.Restaurant)
+            .Include(x => x.Items)
+            .ThenInclude(x => x.PreparedMeal)
             .FirstOrDefaultAsync(x => x.Id == id);
 
         return plan ?? throw new WeeklyMealPlanNotFoundException(id);
@@ -25,6 +29,10 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
             .AsNoTracking()
             .Include(x => x.Items)
             .ThenInclude(x => x.Meal)
+            .Include(x => x.Items)
+            .ThenInclude(x => x.Restaurant)
+            .Include(x => x.Items)
+            .ThenInclude(x => x.PreparedMeal)
             .FirstOrDefaultAsync(x => x.WeekStartDate == startDate);
 
         return plan ?? throw new WeeklyMealPlanNotFoundException(startDate);
@@ -36,6 +44,8 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
         {
             throw new InvalidWeekStartDateException(plan.WeekStartDate);
         }
+
+        ValidateItems(plan.Items);
 
         bool anyAsync = await context.WeeklyMealPlans.AnyAsync(x => x.WeekStartDate == plan.WeekStartDate);
         
@@ -49,6 +59,10 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
         WeeklyMealPlan createdPlan = await context.WeeklyMealPlans
             .Include(x => x.Items)
             .ThenInclude(x => x.Meal)
+            .Include(x => x.Items)
+            .ThenInclude(x => x.Restaurant)
+            .Include(x => x.Items)
+            .ThenInclude(x => x.PreparedMeal)
             .SingleAsync(x => x.Id == plan.Id);
 
         return createdPlan;
@@ -56,6 +70,8 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
 
     public async Task<WeeklyMealPlan> UpdateWeeklyMealPlan(Guid id, WeeklyMealPlan request)
     {
+        ValidateItems(request.Items);
+
         WeeklyMealPlan? plan = await context.WeeklyMealPlans
             .Include(x => x.Items)
             .FirstOrDefaultAsync(x => x.Id == id);
@@ -81,6 +97,10 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
         var updatedPlan = await context.WeeklyMealPlans
             .Include(x => x.Items)
             .ThenInclude(x => x.Meal)
+            .Include(x => x.Items)
+            .ThenInclude(x => x.Restaurant)
+            .Include(x => x.Items)
+            .ThenInclude(x => x.PreparedMeal)
             .SingleAsync(x => x.Id == id);
 
         return updatedPlan;
@@ -98,5 +118,37 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
 
         context.WeeklyMealPlans.Remove(plan);
         await context.SaveChangesAsync();
+    }
+
+    /// <summary>
+    ///     Every item needs exactly one source (meal, restaurant or prepared meal). Leftovers, Freezer and Custom
+    ///     items can use any source; the other types must use the source they are named after.
+    /// </summary>
+    private static void ValidateItems(IEnumerable<MealPlanItem> items)
+    {
+        foreach (MealPlanItem item in items)
+        {
+            Guid?[] sources = [item.MealId, item.RestaurantId, item.PreparedMealId];
+
+            if (sources.Count(x => x is not null) != 1)
+            {
+                throw new InvalidMealPlanItemException(
+                    $"A '{item.Type}' item must have exactly one of meal, restaurant or prepared meal.");
+            }
+
+            bool sourceMatchesType = item.Type switch
+            {
+                MealPlanItemType.Meal => item.MealId is not null,
+                MealPlanItemType.Restaurant => item.RestaurantId is not null,
+                MealPlanItemType.PreparedMeal => item.PreparedMealId is not null,
+                _ => true
+            };
+
+            if (!sourceMatchesType)
+            {
+                throw new InvalidMealPlanItemException(
+                    $"A '{item.Type}' item must reference a source of the same type.");
+            }
+        }
     }
 }

@@ -2,6 +2,8 @@ using MealPlanner.Application.Exceptions;
 using MealPlanner.Application.MealPlan;
 using MealPlanner.Infrastructure.Entities.MealPlan;
 using MealPlanner.Infrastructure.Entities.Meals;
+using MealPlanner.Infrastructure.Entities.PreparedMeals;
+using MealPlanner.Infrastructure.Entities.Restaurants;
 using MealPlanner.Infrastructure.Persistence;
 
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +24,9 @@ public class WeeklyMealPlanServiceTests
     private static readonly Guid PancakesId = new("a1b2c3d4-0000-0000-0000-000000000001");
     private static readonly Guid CurryId = new("a1b2c3d4-0000-0000-0000-000000000002");
     private static readonly Guid LasagnaId = new("a1b2c3d4-0000-0000-0000-000000000003");
+
+    private static readonly Guid RestaurantId = new("a1b2c3d4-0000-0000-0000-000000000004");
+    private static readonly Guid PreparedMealId = new("a1b2c3d4-0000-0000-0000-000000000005");
 
     // 2026-11-16 is a Monday.
     private static readonly DateOnly Monday = new(2026, 11, 16);
@@ -90,8 +95,57 @@ public class WeeklyMealPlanServiceTests
             SortOrder = sortOrder,
             MealId = mealId,
             Meal = _meals.Single(m => m.Id == mealId),
-            WeeklyMealPlanId = PlanId
+            WeeklyMealPlanId = PlanId,
+            Type = MealPlanItemType.Meal
         };
+    }
+
+    private static MealPlanItem RestaurantItem()
+    {
+        return new MealPlanItem
+        {
+            Date = Monday,
+            SortOrder = 0,
+            Type = MealPlanItemType.Restaurant,
+            Status = MealPlanItemStatus.Done,
+            RestaurantId = RestaurantId
+        };
+    }
+
+    private static MealPlanItem PreparedMealItem()
+    {
+        return new MealPlanItem
+        {
+            Date = null,
+            SortOrder = 1,
+            Type = MealPlanItemType.PreparedMeal,
+            Status = MealPlanItemStatus.Skipped,
+            PreparedMealId = PreparedMealId
+        };
+    }
+
+    private static void AssertRestaurantAndPreparedMealItems(WeeklyMealPlan plan)
+    {
+        Assert.Collection(
+            plan.Items.OrderBy(i => i.SortOrder),
+            i =>
+            {
+                Assert.Equal(Monday, i.Date);
+                Assert.Equal(MealPlanItemType.Restaurant, i.Type);
+                Assert.Equal(MealPlanItemStatus.Done, i.Status);
+                Assert.Equal(RestaurantId, i.RestaurantId);
+                Assert.Null(i.MealId);
+                Assert.Null(i.PreparedMealId);
+            },
+            i =>
+            {
+                Assert.Null(i.Date);
+                Assert.Equal(MealPlanItemType.PreparedMeal, i.Type);
+                Assert.Equal(MealPlanItemStatus.Skipped, i.Status);
+                Assert.Equal(PreparedMealId, i.PreparedMealId);
+                Assert.Null(i.MealId);
+                Assert.Null(i.RestaurantId);
+            });
     }
 
     /// <summary>
@@ -105,7 +159,7 @@ public class WeeklyMealPlanServiceTests
             {
                 foreach (MealPlanItem item in _plans.SelectMany(p => p.Items))
                 {
-                    item.Meal = _meals.Single(m => m.Id == item.MealId);
+                    item.Meal = _meals.SingleOrDefault(m => m.Id == item.MealId);
                 }
             })
             .ReturnsAsync(1);
@@ -139,8 +193,31 @@ public class WeeklyMealPlanServiceTests
         Assert.Equal(Monday, item.Date);
         Assert.Equal(0, item.SortOrder);
         Assert.Equal(PancakesId, item.MealId);
+        Assert.Equal(MealPlanItemType.Meal, item.Type);
+        Assert.Equal(MealPlanItemStatus.Planned, item.Status);
+        Assert.NotNull(item.Meal);
         Assert.Equal(PancakesId, item.Meal.Id);
         Assert.Equal(MealType.Breakfast, item.Meal.Type);
+    }
+
+    [Fact]
+    public async Task GetWeeklyMealPlanById_ReturnsRestaurantAndPreparedMealItems()
+    {
+        Vendor vendor = new() { Id = Guid.Parse("c0000000-0000-0000-0000-000000000001"), Name = "Fresh Foods" };
+        MealPlanItem restaurantItem = RestaurantItem();
+        restaurantItem.Restaurant = new Restaurant { Id = RestaurantId, Name = "Thai Garden" };
+        MealPlanItem preparedMealItem = PreparedMealItem();
+        preparedMealItem.PreparedMeal = new PreparedMeal
+        {
+            Id = PreparedMealId, Name = "Chicken Bowl", VendorId = vendor.Id, Vendor = vendor
+        };
+        _plans.Single(p => p.Id == OtherPlanId).Items = [restaurantItem, preparedMealItem];
+
+        WeeklyMealPlan result = await _service.GetWeeklyMealPlanById(OtherPlanId);
+
+        AssertRestaurantAndPreparedMealItems(result);
+        Assert.Contains(result.Items, i => i.Restaurant?.Name == "Thai Garden");
+        Assert.Contains(result.Items, i => i.PreparedMeal?.Name == "Chicken Bowl");
     }
 
     [Fact]
@@ -183,7 +260,7 @@ public class WeeklyMealPlanServiceTests
         WeeklyMealPlan result = await _service.GetWeeklyMealPlanByStartDate(Monday);
 
         Assert.NotNull(result);
-        Assert.Equivalent(new[] { "Pancakes", "Curry", "Lasagna" }, result.Items.Select(i => i.Meal.Name), true);
+        Assert.Equivalent(new[] { "Pancakes", "Curry", "Lasagna" }, result.Items.Select(i => i.Meal?.Name), true);
     }
 
     [Theory]
@@ -235,8 +312,8 @@ public class WeeklyMealPlanServiceTests
             WeekStartDate = start,
             Items =
             [
-                new MealPlanItem { Date = start, SortOrder = 0, MealId = PancakesId },
-                new MealPlanItem { Date = start.AddDays(2), SortOrder = 1, MealId = CurryId }
+                new MealPlanItem { Date = start, SortOrder = 0, MealId = PancakesId, Type = MealPlanItemType.Meal },
+                new MealPlanItem { Date = start.AddDays(2), SortOrder = 1, MealId = CurryId, Type = MealPlanItemType.Meal }
             ]
         };
 
@@ -260,6 +337,20 @@ public class WeeklyMealPlanServiceTests
         VerifySaved(Times.Once());
     }
     
+    [Fact]
+    public async Task CreateWeeklyMealPlan_WithRestaurantAndPreparedMealItems_KeepsItemFields()
+    {
+        WeeklyMealPlan request = new()
+        {
+            WeekStartDate = Monday.AddDays(14), Items = [RestaurantItem(), PreparedMealItem()]
+        };
+
+        WeeklyMealPlan result = await _service.CreateWeeklyMealPlan(request);
+
+        AssertRestaurantAndPreparedMealItems(result);
+        VerifySaved(Times.Once());
+    }
+
     [Theory]
     [InlineData(2026, 11, 17)] // Tuesday
     [InlineData(2026, 11, 21)] // Saturday
@@ -310,8 +401,8 @@ public class WeeklyMealPlanServiceTests
             WeekStartDate = Monday,
             Items =
             [
-                new MealPlanItem { Date = Monday.AddDays(3), SortOrder = 0, MealId = LasagnaId },
-                new MealPlanItem { Date = Monday.AddDays(2), SortOrder = 0, MealId = CurryId }
+                new MealPlanItem { Date = Monday.AddDays(3), SortOrder = 0, MealId = LasagnaId, Type = MealPlanItemType.Meal },
+                new MealPlanItem { Date = Monday.AddDays(2), SortOrder = 0, MealId = CurryId, Type = MealPlanItemType.Meal }
             ]
         };
 
@@ -330,13 +421,27 @@ public class WeeklyMealPlanServiceTests
             i =>
             {
                 Assert.Equal(Monday.AddDays(2), i.Date);
-                Assert.Equal("Curry", i.Meal.Name);
+                Assert.Equal("Curry", i.Meal?.Name);
             },
             i =>
             {
                 Assert.Equal(Monday.AddDays(3), i.Date);
-                Assert.Equal("Lasagna", i.Meal.Name);
+                Assert.Equal("Lasagna", i.Meal?.Name);
             });
+        VerifySaved(Times.Once());
+    }
+
+    [Fact]
+    public async Task UpdateWeeklyMealPlan_WithRestaurantAndPreparedMealItems_KeepsItemFields()
+    {
+        WeeklyMealPlan request = new()
+        {
+            WeekStartDate = Monday, Items = [RestaurantItem(), PreparedMealItem()]
+        };
+
+        WeeklyMealPlan result = await _service.UpdateWeeklyMealPlan(PlanId, request);
+
+        AssertRestaurantAndPreparedMealItems(result);
         VerifySaved(Times.Once());
     }
 
@@ -376,7 +481,7 @@ public class WeeklyMealPlanServiceTests
         WeeklyMealPlan request = new()
         {
             WeekStartDate = Monday,
-            Items = [new MealPlanItem { Date = Monday, SortOrder = 0, MealId = CurryId }]
+            Items = [new MealPlanItem { Date = Monday, SortOrder = 0, MealId = CurryId, Type = MealPlanItemType.Meal }]
         };
 
         await _service.UpdateWeeklyMealPlan(PlanId, request);
@@ -399,6 +504,106 @@ public class WeeklyMealPlanServiceTests
         Assert.Contains(id.ToString(), ex.Message);
         _mockItems.Verify(x => x.RemoveRange(It.IsAny<IEnumerable<MealPlanItem>>()), Times.Never);
         VerifySaved(Times.Never());
+    }
+
+    #endregion
+
+    #region Item validation
+
+    public static TheoryData<MealPlanItemType, bool, bool, bool> InvalidItems()
+    {
+        return new TheoryData<MealPlanItemType, bool, bool, bool>
+        {
+            // No source
+            { MealPlanItemType.Meal, false, false, false },
+            { MealPlanItemType.Leftovers, false, false, false },
+            { MealPlanItemType.Freezer, false, false, false },
+            { MealPlanItemType.Custom, false, false, false },
+            // More than one source
+            { MealPlanItemType.Meal, true, true, false },
+            { MealPlanItemType.Leftovers, true, false, true },
+            // Source does not match the type
+            { MealPlanItemType.Meal, false, true, false },
+            { MealPlanItemType.Restaurant, false, false, true },
+            { MealPlanItemType.PreparedMeal, true, false, false }
+        };
+    }
+
+    private static MealPlanItem ItemWithSources(
+        MealPlanItemType type,
+        bool hasMeal,
+        bool hasRestaurant,
+        bool hasPreparedMeal)
+    {
+        return new MealPlanItem
+        {
+            Type = type,
+            MealId = hasMeal ? CurryId : null,
+            RestaurantId = hasRestaurant ? RestaurantId : null,
+            PreparedMealId = hasPreparedMeal ? PreparedMealId : null
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidItems))]
+    public async Task CreateWeeklyMealPlan_InvalidItem_ThrowsAndDoesNotAdd(
+        MealPlanItemType type,
+        bool hasMeal,
+        bool hasRestaurant,
+        bool hasPreparedMeal)
+    {
+        WeeklyMealPlan request = new()
+        {
+            WeekStartDate = Monday.AddDays(14),
+            Items = [ItemWithSources(type, hasMeal, hasRestaurant, hasPreparedMeal)]
+        };
+
+        await Assert.ThrowsAsync<InvalidMealPlanItemException>(() => _service.CreateWeeklyMealPlan(request));
+
+        _mockPlans.Verify(x => x.Add(It.IsAny<WeeklyMealPlan>()), Times.Never);
+        VerifySaved(Times.Never());
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidItems))]
+    public async Task UpdateWeeklyMealPlan_InvalidItem_ThrowsAndKeepsExistingItems(
+        MealPlanItemType type,
+        bool hasMeal,
+        bool hasRestaurant,
+        bool hasPreparedMeal)
+    {
+        WeeklyMealPlan request = new()
+        {
+            WeekStartDate = Monday,
+            Items = [ItemWithSources(type, hasMeal, hasRestaurant, hasPreparedMeal)]
+        };
+
+        await Assert.ThrowsAsync<InvalidMealPlanItemException>(() => _service.UpdateWeeklyMealPlan(PlanId, request));
+
+        Assert.Equal(3, _plans.Single(p => p.Id == PlanId).Items.Count);
+        VerifySaved(Times.Never());
+    }
+
+    [Theory]
+    [InlineData(MealPlanItemType.Leftovers, true, false, false)]
+    [InlineData(MealPlanItemType.Freezer, false, false, true)]
+    [InlineData(MealPlanItemType.Custom, false, true, false)]
+    public async Task CreateWeeklyMealPlan_FlexibleTypeWithOneSource_Saves(
+        MealPlanItemType type,
+        bool hasMeal,
+        bool hasRestaurant,
+        bool hasPreparedMeal)
+    {
+        WeeklyMealPlan request = new()
+        {
+            WeekStartDate = Monday.AddDays(14),
+            Items = [ItemWithSources(type, hasMeal, hasRestaurant, hasPreparedMeal)]
+        };
+
+        WeeklyMealPlan result = await _service.CreateWeeklyMealPlan(request);
+
+        Assert.Equal(type, Assert.Single(result.Items).Type);
+        VerifySaved(Times.Once());
     }
 
     #endregion

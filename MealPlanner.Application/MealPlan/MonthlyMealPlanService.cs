@@ -23,6 +23,10 @@ public class MonthlyMealPlanService(MealPlannerDbContext context) : IMonthlyMeal
                         && w.WeekEndDate >= monthStart)
             .Include(w => w.Items)
             .ThenInclude(i => i.Meal)
+            .Include(w => w.Items)
+            .ThenInclude(i => i.Restaurant)
+            .Include(w => w.Items)
+            .ThenInclude(i => i.PreparedMeal)
             .OrderBy(w => w.WeekStartDate)
             .ToListAsync();
 

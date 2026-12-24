@@ -22,6 +22,13 @@ public class GlobalExceptionHandler(
                 Detail = exception.Message
             },
 
+            InvalidMealPlanItemException => new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Invalid Meal Plan Item",
+                Detail = exception.Message
+            },
+
             MealNotFoundException => new ProblemDetails
             {
                 Status = StatusCodes.Status404NotFound, Title = "Meal Not Found", Detail = exception.Message

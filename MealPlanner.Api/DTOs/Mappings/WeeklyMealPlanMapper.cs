@@ -1,3 +1,4 @@
+using MealPlanner.Api.DTOs.Requests;
 using MealPlanner.Api.DTOs.Responses;
 using MealPlanner.Application.MealPlan;
 using MealPlanner.Application.Meals;
@@ -31,8 +32,14 @@ public static class WeeklyMealPlanMapper
             Id = item.Id,
             Date = item.Date,
             SortOrder = item.SortOrder,
+            Type = item.Type,
+            Status = item.Status,
             MealId = item.MealId,
-            Meal = MealsMapper.FromEntity(item.Meal)
+            Meal = item.Meal?.FromEntity(),
+            RestaurantId = item.RestaurantId,
+            Restaurant = item.Restaurant?.FromEntity(),
+            PreparedMealId = item.PreparedMealId,
+            PreparedMeal = item.PreparedMeal?.FromEntity()
         };
     }
 
@@ -55,7 +62,11 @@ public static class WeeklyMealPlanMapper
             {
                 Date = itemReq.Date,
                 SortOrder = itemReq.SortOrder,
-                MealId = itemReq.MealId
+                Type = itemReq.Type,
+                Status = itemReq.Status,
+                MealId = itemReq.MealId,
+                RestaurantId = itemReq.RestaurantId,
+                PreparedMealId = itemReq.PreparedMealId
             });
         }
 

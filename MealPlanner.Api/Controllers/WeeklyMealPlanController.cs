@@ -1,4 +1,5 @@
 using MealPlanner.Api.DTOs.Mappings;
+using MealPlanner.Api.DTOs.Requests;
 using MealPlanner.Api.DTOs.Responses;
 using MealPlanner.Application.MealPlan;
 using MealPlanner.Infrastructure.Entities.MealPlan;

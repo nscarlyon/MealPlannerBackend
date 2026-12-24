@@ -70,6 +70,10 @@ public class GlobalExceptionHandlerTests
                 "Invalid Week Start Date", $"'{invalidDate}' is not a Monday."
             },
             {
+                new InvalidMealPlanItemException("Invalid item."), StatusCodes.Status400BadRequest,
+                "Invalid Meal Plan Item", "Invalid item."
+            },
+            {
                 new MealNotFoundException(mealId), StatusCodes.Status404NotFound, "Meal Not Found",
                 $"Meal with ID '{mealId}' was not found."
             },

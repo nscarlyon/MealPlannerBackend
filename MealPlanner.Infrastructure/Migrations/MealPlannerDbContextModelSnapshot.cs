@@ -28,13 +28,25 @@ namespace MealPlanner.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<DateOnly>("Date")
+                    b.Property<DateOnly?>("Date")
                         .HasColumnType("date");
 
-                    b.Property<Guid>("MealId")
+                    b.Property<Guid?>("MealId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("PreparedMealId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RestaurantId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Type")
                         .HasColumnType("int");
 
                     b.Property<Guid>("WeeklyMealPlanId")
@@ -44,9 +56,16 @@ namespace MealPlanner.Infrastructure.Migrations
 
                     b.HasIndex("MealId");
 
+                    b.HasIndex("PreparedMealId");
+
+                    b.HasIndex("RestaurantId");
+
                     b.HasIndex("WeeklyMealPlanId");
 
-                    b.ToTable("MealPlanItems");
+                    b.ToTable("MealPlanItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MealPlanItem_ExactlyOneSource", "(\n    CASE WHEN MealId IS NOT NULL THEN 1 ELSE 0 END +\n    CASE WHEN PreparedMealId IS NOT NULL THEN 1 ELSE 0 END +\n    CASE WHEN RestaurantId IS NOT NULL THEN 1 ELSE 0 END\n) = 1");
+                        });
                 });
 
             modelBuilder.Entity("MealPlanner.Infrastructure.Entities.MealPlan.WeeklyMealPlan", b =>
@@ -211,9 +230,15 @@ namespace MealPlanner.Infrastructure.Migrations
                 {
                     b.HasOne("MealPlanner.Infrastructure.Entities.Meals.Meal", "Meal")
                         .WithMany()
-                        .HasForeignKey("MealId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .HasForeignKey("MealId");
+
+                    b.HasOne("MealPlanner.Infrastructure.Entities.PreparedMeals.PreparedMeal", "PreparedMeal")
+                        .WithMany()
+                        .HasForeignKey("PreparedMealId");
+
+                    b.HasOne("MealPlanner.Infrastructure.Entities.Restaurants.Restaurant", "Restaurant")
+                        .WithMany()
+                        .HasForeignKey("RestaurantId");
 
                     b.HasOne("MealPlanner.Infrastructure.Entities.MealPlan.WeeklyMealPlan", "WeeklyMealPlan")
                         .WithMany("Items")
@@ -222,6 +247,10 @@ namespace MealPlanner.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Meal");
+
+                    b.Navigation("PreparedMeal");
+
+                    b.Navigation("Restaurant");
 
                     b.Navigation("WeeklyMealPlan");
                 });

@@ -30,6 +30,7 @@ public class MealPlannerDbContext(DbContextOptions<MealPlannerDbContext> options
             entity.HasIndex(x => x.WeekStartDate)
                 .IsUnique();
         });
+        modelBuilder.ApplyConfiguration(new MealPlanItemConfiguration());
         modelBuilder.Entity<MealIngredient>(entity =>
         {
             entity.HasKey(x => new { x.MealId, x.IngredientId });
