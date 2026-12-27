@@ -135,13 +135,17 @@ public class VendorsServiceTests
     }
 
     [Fact]
-    public async Task DeleteVendor_RemovesVendorAndSaves()
+    public async Task DeleteVendor_SoftDeletesVendorAndSaves()
     {
+        // Arrange
+        Vendor vendor = (await _mockVendors.Object.FindAsync([VendorAId], TestContext.Current.CancellationToken))!;
+
         // Act
         await _service.DeleteVendor(VendorAId, TestContext.Current.CancellationToken);
 
         // Assert
-        _mockVendors.Verify(x => x.Remove(It.Is<Vendor>(v => v.Id == VendorAId)), Times.Once);
+        Assert.True(vendor.IsDeleted);
+        _mockVendors.Verify(x => x.Remove(It.IsAny<Vendor>()), Times.Never);
         VerifySaved(Times.Once());
     }
 

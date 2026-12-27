@@ -155,13 +155,18 @@ public class RestaurantsServiceTests
     }
 
     [Fact]
-    public async Task DeleteRestaurant_RemovesRestaurantAndSaves()
+    public async Task DeleteRestaurant_SoftDeletesRestaurantAndSaves()
     {
+        // Arrange
+        Restaurant restaurant =
+            (await _mockRestaurants.Object.FindAsync([RestaurantAId], TestContext.Current.CancellationToken))!;
+
         // Act
         await _service.DeleteRestaurant(RestaurantAId, TestContext.Current.CancellationToken);
 
         // Assert
-        _mockRestaurants.Verify(x => x.Remove(It.Is<Restaurant>(r => r.Id == RestaurantAId)), Times.Once);
+        Assert.True(restaurant.IsDeleted);
+        _mockRestaurants.Verify(x => x.Remove(It.IsAny<Restaurant>()), Times.Never);
         VerifySaved(Times.Once());
     }
 
