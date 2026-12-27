@@ -34,7 +34,6 @@ public class WeeklyMealPlanServiceTests
 
     private readonly Mock<MealPlannerDbContext> _db;
     private readonly List<Meal> _meals;
-    private readonly Mock<DbSet<MealPlanItem>> _mockItems;
     private readonly Mock<DbSet<WeeklyMealPlan>> _mockPlans;
     private readonly List<WeeklyMealPlan> _plans;
     private readonly WeeklyMealPlanService _service;
@@ -77,11 +76,23 @@ public class WeeklyMealPlanServiceTests
         _mockPlans.Setup(x => x.Remove(It.IsAny<WeeklyMealPlan>()))
             .Callback<WeeklyMealPlan>(p => _plans.Remove(p));
 
-        _mockItems = new List<MealPlanItem>().BuildMockDbSet();
+        List<Restaurant> restaurants = [new Restaurant { Id = RestaurantId, Name = "Thai Garden" }];
+
+        Vendor vendor = new() { Id = Guid.Parse("c0000000-0000-0000-0000-000000000001"), Name = "Fresh Foods" };
+        List<PreparedMeal> preparedMeals =
+        [
+            new PreparedMeal { Id = PreparedMealId, Name = "Chicken Bowl", VendorId = vendor.Id, Vendor = vendor }
+        ];
+
+        Mock<DbSet<Meal>> mockMeals = _meals.BuildMockDbSet();
+        Mock<DbSet<Restaurant>> mockRestaurants = restaurants.BuildMockDbSet();
+        Mock<DbSet<PreparedMeal>> mockPreparedMeals = preparedMeals.BuildMockDbSet();
 
         _db = new Mock<MealPlannerDbContext>(new DbContextOptions<MealPlannerDbContext>());
         _db.Setup(x => x.WeeklyMealPlans).Returns(_mockPlans.Object);
-        _db.Setup(x => x.MealPlanItems).Returns(_mockItems.Object);
+        _db.Setup(x => x.Meals).Returns(mockMeals.Object);
+        _db.Setup(x => x.Restaurants).Returns(mockRestaurants.Object);
+        _db.Setup(x => x.PreparedMeals).Returns(mockPreparedMeals.Object);
 
         _service = new WeeklyMealPlanService(_db.Object);
     }
@@ -96,7 +107,8 @@ public class WeeklyMealPlanServiceTests
             MealId = mealId,
             Meal = _meals.Single(m => m.Id == mealId),
             WeeklyMealPlanId = PlanId,
-            Type = MealPlanItemType.Meal
+            Type = MealPlanItemType.Meal,
+            Status = MealPlanItemStatus.Planned
         };
     }
 
@@ -317,8 +329,22 @@ public class WeeklyMealPlanServiceTests
             WeekStartDate = start,
             Items =
             [
-                new MealPlanItem { Date = start, SortOrder = 0, MealId = PancakesId, Type = MealPlanItemType.Meal },
-                new MealPlanItem { Date = start.AddDays(2), SortOrder = 1, MealId = CurryId, Type = MealPlanItemType.Meal }
+                new MealPlanItem
+                {
+                    Date = start,
+                    SortOrder = 0,
+                    MealId = PancakesId,
+                    Type = MealPlanItemType.Meal,
+                    Status = MealPlanItemStatus.Planned
+                },
+                new MealPlanItem
+                {
+                    Date = start.AddDays(2),
+                    SortOrder = 1,
+                    MealId = CurryId,
+                    Type = MealPlanItemType.Meal,
+                    Status = MealPlanItemStatus.Planned
+                }
             ]
         };
 
@@ -398,25 +424,33 @@ public class WeeklyMealPlanServiceTests
     {
         SimulateMealIncludeOnSave();
         List<MealPlanItem> originalItems = _plans.Single(p => p.Id == PlanId).Items.ToList();
-        List<MealPlanItem>? removed = null;
-        _mockItems.Setup(x => x.RemoveRange(It.IsAny<IEnumerable<MealPlanItem>>()))
-            .Callback<IEnumerable<MealPlanItem>>(items => removed = items.ToList());
 
         WeeklyMealPlan request = new()
         {
             WeekStartDate = Monday,
             Items =
             [
-                new MealPlanItem { Date = Monday.AddDays(3), SortOrder = 0, MealId = LasagnaId, Type = MealPlanItemType.Meal },
-                new MealPlanItem { Date = Monday.AddDays(2), SortOrder = 0, MealId = CurryId, Type = MealPlanItemType.Meal }
+                new MealPlanItem
+                {
+                    Date = Monday.AddDays(3),
+                    SortOrder = 0,
+                    MealId = LasagnaId,
+                    Type = MealPlanItemType.Meal,
+                    Status = MealPlanItemStatus.Planned
+                },
+                new MealPlanItem
+                {
+                    Date = Monday.AddDays(2),
+                    SortOrder = 0,
+                    MealId = CurryId,
+                    Type = MealPlanItemType.Meal,
+                    Status = MealPlanItemStatus.Planned
+                }
             ]
         };
 
         WeeklyMealPlan result =
             await _service.UpdateWeeklyMealPlan(PlanId, request, TestContext.Current.CancellationToken);
-
-        Assert.NotNull(removed);
-        Assert.Equal(originalItems, removed);
 
         WeeklyMealPlan plan = _plans.Single(p => p.Id == PlanId);
         Assert.Equal(2, plan.Items.Count);
@@ -481,7 +515,7 @@ public class WeeklyMealPlanServiceTests
 
         Assert.Empty(_plans.Single(p => p.Id == PlanId).Items);
         Assert.Empty(result.Items);
-        _mockItems.Verify(x => x.RemoveRange(It.IsAny<IEnumerable<MealPlanItem>>()), Times.Once);
+        VerifySaved(Times.Once());
     }
 
     [Fact]
@@ -491,7 +525,15 @@ public class WeeklyMealPlanServiceTests
         WeeklyMealPlan request = new()
         {
             WeekStartDate = Monday,
-            Items = [new MealPlanItem { Date = Monday, SortOrder = 0, MealId = CurryId, Type = MealPlanItemType.Meal }]
+            Items = [new MealPlanItem
+                {
+                    Date = Monday,
+                    SortOrder = 0,
+                    MealId = CurryId,
+                    Type = MealPlanItemType.Meal,
+                    Status = MealPlanItemStatus.Planned
+                }
+            ]
         };
 
         await _service.UpdateWeeklyMealPlan(PlanId, request, TestContext.Current.CancellationToken);
@@ -512,7 +554,6 @@ public class WeeklyMealPlanServiceTests
                 _service.UpdateWeeklyMealPlan(id, request, TestContext.Current.CancellationToken));
 
         Assert.Contains(id.ToString(), ex.Message);
-        _mockItems.Verify(x => x.RemoveRange(It.IsAny<IEnumerable<MealPlanItem>>()), Times.Never);
         VerifySaved(Times.Never());
     }
 
@@ -548,9 +589,16 @@ public class WeeklyMealPlanServiceTests
         return new MealPlanItem
         {
             Type = type,
-            MealId = hasMeal ? CurryId : null,
-            RestaurantId = hasRestaurant ? RestaurantId : null,
-            PreparedMealId = hasPreparedMeal ? PreparedMealId : null
+            MealId = hasMeal
+                ? CurryId
+                : null,
+            RestaurantId = hasRestaurant
+                ? RestaurantId
+                : null,
+            PreparedMealId = hasPreparedMeal
+                ? PreparedMealId
+                : null,
+            Status = MealPlanItemStatus.Planned
         };
     }
 
@@ -616,6 +664,69 @@ public class WeeklyMealPlanServiceTests
 
         Assert.Equal(type, Assert.Single(result.Items).Type);
         VerifySaved(Times.Once());
+    }
+
+    private static MealPlanItem ItemWithMissingSource(MealPlanItemType type)
+    {
+        Guid missingId = new("a1b2c3d4-0000-0000-0000-000000000099");
+
+        return new MealPlanItem
+        {
+            Type = type,
+            MealId = type == MealPlanItemType.Meal
+                ? missingId
+                : null,
+            RestaurantId = type == MealPlanItemType.Restaurant
+                ? missingId
+                : null,
+            PreparedMealId = type == MealPlanItemType.PreparedMeal
+                ? missingId
+                : null,
+            Status = MealPlanItemStatus.Planned
+        };
+    }
+
+    [Theory]
+    [InlineData(MealPlanItemType.Meal)]
+    [InlineData(MealPlanItemType.Restaurant)]
+    [InlineData(MealPlanItemType.PreparedMeal)]
+    public async Task CreateWeeklyMealPlan_SourceDoesNotExist_ThrowsAndDoesNotAdd(MealPlanItemType type)
+    {
+        // The valid items make sure one missing source is enough to reject the plan.
+        WeeklyMealPlan request = new()
+        {
+            WeekStartDate = Monday.AddDays(14),
+            Items = [RestaurantItem(), PreparedMealItem(), ItemWithMissingSource(type)]
+        };
+
+        InvalidMealPlanItemException ex =
+            await Assert.ThrowsAsync<InvalidMealPlanItemException>(() =>
+                _service.CreateWeeklyMealPlan(request, TestContext.Current.CancellationToken));
+
+        Assert.Contains("does not exist", ex.Message);
+        _mockPlans.Verify(x => x.Add(It.IsAny<WeeklyMealPlan>()), Times.Never);
+        VerifySaved(Times.Never());
+    }
+
+    [Theory]
+    [InlineData(MealPlanItemType.Meal)]
+    [InlineData(MealPlanItemType.Restaurant)]
+    [InlineData(MealPlanItemType.PreparedMeal)]
+    public async Task UpdateWeeklyMealPlan_SourceDoesNotExist_ThrowsAndKeepsExistingItems(MealPlanItemType type)
+    {
+        WeeklyMealPlan request = new()
+        {
+            WeekStartDate = Monday,
+            Items = [RestaurantItem(), PreparedMealItem(), ItemWithMissingSource(type)]
+        };
+
+        InvalidMealPlanItemException ex =
+            await Assert.ThrowsAsync<InvalidMealPlanItemException>(() =>
+                _service.UpdateWeeklyMealPlan(PlanId, request, TestContext.Current.CancellationToken));
+
+        Assert.Contains("does not exist", ex.Message);
+        Assert.Equal(3, _plans.Single(p => p.Id == PlanId).Items.Count);
+        VerifySaved(Times.Never());
     }
 
     #endregion

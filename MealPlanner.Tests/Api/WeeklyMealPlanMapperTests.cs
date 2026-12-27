@@ -164,7 +164,8 @@ public class WeeklyMealPlanMapperTests
                     SortOrder = 1,
                     Type = MealPlanItemType.PreparedMeal,
                     PreparedMealId = preparedMeal.Id,
-                    PreparedMeal = preparedMeal
+                    PreparedMeal = preparedMeal,
+                    Status = MealPlanItemStatus.Planned
                 }
             ]
         };
@@ -191,7 +192,12 @@ public class WeeklyMealPlanMapperTests
             SortOrder = sortOrder,
             Type = MealPlanItemType.Meal,
             MealId = mealId,
-            Meal = new Meal { Id = mealId, Name = mealName }
+            Meal = new Meal
+            {
+                Id = mealId,
+                Name = mealName
+            },
+            Status = MealPlanItemStatus.Planned
         };
     }
 }
