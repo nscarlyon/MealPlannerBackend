@@ -48,6 +48,7 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
         }
 
         ValidateItems(plan.Items);
+        await ValidateSourcesExist(plan.Items, cancellationToken);
 
         bool anyAsync =
             await context.WeeklyMealPlans.AnyAsync(x => x.WeekStartDate == plan.WeekStartDate, cancellationToken);
@@ -70,6 +71,41 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
 
         return createdPlan;
     }
+    
+    private async Task ValidateSourcesExist(
+        ICollection<MealPlanItem> items,
+        CancellationToken ct)
+    {
+        List<Guid> mealIds = DistinctIds(items, x => x.MealId);
+        List<Guid> restaurantIds = DistinctIds(items, x => x.RestaurantId);
+        List<Guid> preparedMealIds = DistinctIds(items, x => x.PreparedMealId);
+
+        bool mealsOk = await AllExist(
+            context.Meals.Where(x => mealIds.Contains(x.Id)).Select(x => x.Id),
+            mealIds.Count, ct);
+
+        bool restaurantsOk = await AllExist(
+            context.Restaurants.Where(x => restaurantIds.Contains(x.Id)).Select(x => x.Id),
+            restaurantIds.Count, ct);
+
+        bool preparedMealsOk = await AllExist(
+            context.PreparedMeals.Where(x => preparedMealIds.Contains(x.Id)).Select(x => x.Id),
+            preparedMealIds.Count, ct);
+
+        if (!mealsOk || !restaurantsOk || !preparedMealsOk)
+        {
+            throw new InvalidMealPlanItemException(
+                "One or more meal plan items reference a source that does not exist.");
+        }
+    }
+
+    private static List<Guid> DistinctIds(
+        IEnumerable<MealPlanItem> items, Func<MealPlanItem, Guid?> selector) =>
+        [.. items.Select(selector).OfType<Guid>().Distinct()];
+
+    private static async Task<bool> AllExist(
+        IQueryable<Guid> matchingIds, int expected, CancellationToken ct) =>
+        expected == 0 || await matchingIds.CountAsync(ct) == expected;
 
     public async Task<WeeklyMealPlan> UpdateWeeklyMealPlan(
         Guid id,
@@ -77,6 +113,7 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
         CancellationToken cancellationToken)
     {
         ValidateItems(request.Items);
+        await ValidateSourcesExist(request.Items, cancellationToken);
 
         WeeklyMealPlan? plan = await context.WeeklyMealPlans
             .Include(x => x.Items)
