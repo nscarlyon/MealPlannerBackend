@@ -127,7 +127,6 @@ public class WeeklyMealPlanService(MealPlannerDbContext context) : IWeeklyMealPl
         plan.WeekStartDate = request.WeekStartDate;
         plan.WeekEndDate = request.WeekStartDate.AddDays(6);
 
-        context.MealPlanItems.RemoveRange(plan.Items);
         plan.Items.Clear();
 
         foreach (MealPlanItem item in request.Items)

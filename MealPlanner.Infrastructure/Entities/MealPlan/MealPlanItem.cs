@@ -14,7 +14,7 @@ public class MealPlanItem
     
     public required MealPlanItemType Type { get; set; }
 
-    public MealPlanItemStatus Status { get; set; }
+    public required MealPlanItemStatus Status { get; set; }
 
     public Guid? MealId { get; set; }
     public Meal? Meal { get; set; }
