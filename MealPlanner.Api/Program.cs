@@ -60,6 +60,7 @@ builder.Services.AddScoped<IWeeklyMealPlanService, WeeklyMealPlanService>();
 builder.Services.AddScoped<IMonthlyMealPlanService, MonthlyMealPlanService>();
 builder.Services.AddScoped<IRestaurantsService, RestaurantsService>();
 builder.Services.AddScoped<IVendorsService, VendorsService>();
+builder.Services.AddScoped<IPreparedMealsService, PreparedMealsService>();
 
 WebApplication app = builder.Build();
 app.UseExceptionHandler();

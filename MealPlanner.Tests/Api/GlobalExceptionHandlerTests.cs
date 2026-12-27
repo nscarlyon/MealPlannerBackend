@@ -78,6 +78,10 @@ public class GlobalExceptionHandlerTests
                 $"Meal with ID '{mealId}' was not found."
             },
             {
+                new PreparedMealNotFoundException(mealId), StatusCodes.Status404NotFound,
+                "Prepared Meal Not Found", $"Prepared meal with ID '{mealId}' was not found."
+            },
+            {
                 new RestaurantNotFoundException(restaurantId), StatusCodes.Status404NotFound, "Restaurant Not Found",
                 $"Restaurant with ID '{restaurantId}' was not found."
             },

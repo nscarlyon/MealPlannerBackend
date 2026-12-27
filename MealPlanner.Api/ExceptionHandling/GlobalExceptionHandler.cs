@@ -34,6 +34,13 @@ public class GlobalExceptionHandler(
                 Status = StatusCodes.Status404NotFound, Title = "Meal Not Found", Detail = exception.Message
             },
 
+            PreparedMealNotFoundException => new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = "Prepared Meal Not Found",
+                Detail = exception.Message
+            },
+
             RestaurantNotFoundException => new ProblemDetails
             {
                 Status = StatusCodes.Status404NotFound,
