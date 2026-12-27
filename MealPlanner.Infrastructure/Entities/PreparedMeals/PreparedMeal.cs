@@ -19,4 +19,6 @@ public class PreparedMeal
     public string? Description { get; set; }
     
     public CuisineType Cuisine { get; set; } = CuisineType.None;
+    
+    public bool IsDeleted { get; set; }
 }

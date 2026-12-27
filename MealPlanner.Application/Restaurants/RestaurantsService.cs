@@ -80,7 +80,7 @@ public class RestaurantsService(MealPlannerDbContext context) : IRestaurantsServ
             throw new RestaurantNotFoundException(id);
         }
 
-        context.Restaurants.Remove(restaurant);
+        restaurant.IsDeleted = true;
         await context.SaveChangesAsync(cancellationToken);
     }
 }

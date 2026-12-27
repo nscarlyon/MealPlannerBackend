@@ -16,4 +16,5 @@ public class Restaurant
     
     public CuisineType Cuisine { get; set; } = CuisineType.None;
     
+    public bool IsDeleted { get; set; }
 }

@@ -73,7 +73,7 @@ public class VendorsService(MealPlannerDbContext context) : IVendorsService
             throw new VendorNotFoundException(id);
         }
 
-        context.Vendors.Remove(vendor);
+        vendor.IsDeleted = true;
         await context.SaveChangesAsync(cancellationToken);
     }
 }

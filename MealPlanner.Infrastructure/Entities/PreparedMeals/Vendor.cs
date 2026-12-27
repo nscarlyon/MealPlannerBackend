@@ -8,6 +8,8 @@ public class Vendor
     
     [MaxLength(100)]
     public required string Name { get; set; }
+    
+    public bool IsDeleted { get; set; }
 
     public ICollection<PreparedMeal> PreparedMeals { get; set; } = [];
 }

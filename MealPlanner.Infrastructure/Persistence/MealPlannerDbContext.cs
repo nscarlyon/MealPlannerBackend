@@ -20,6 +20,9 @@ public class MealPlannerDbContext(DbContextOptions<MealPlannerDbContext> options
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Meal>().HasQueryFilter(m => !m.IsDeleted);
+        modelBuilder.Entity<Restaurant>().HasQueryFilter(m => !m.IsDeleted);
+        modelBuilder.Entity<PreparedMeal>().HasQueryFilter(m => !m.IsDeleted);
+        modelBuilder.Entity<Vendor>().HasQueryFilter(m => !m.IsDeleted);
         modelBuilder.Entity<WeeklyMealPlan>(entity =>
         {
             entity.HasMany(x => x.Items)
